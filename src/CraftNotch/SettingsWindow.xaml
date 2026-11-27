@@ -5,6 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         Title="CraftNotch Settings"
+        Icon="pack://application:,,,/Assets/CraftNotch.ico"
         Height="640" Width="780"
         MinHeight="560" MinWidth="700"
         WindowStyle="None"

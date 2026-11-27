@@ -97,7 +97,10 @@ public class TrayService : IDisposable
     {
         try
         {
-            _icon = SystemIcons.Application;
+            var exePath = Environment.ProcessPath;
+            _icon = (!string.IsNullOrEmpty(exePath) && System.IO.File.Exists(exePath))
+                ? Icon.ExtractAssociatedIcon(exePath) ?? SystemIcons.Application
+                : SystemIcons.Application;
 
             _nid = new NOTIFYICONDATA
             {

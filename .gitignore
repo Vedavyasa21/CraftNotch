@@ -3,6 +3,8 @@
 [Dd]ebugPublic/
 [Rr]elease/
 [Rr]eleases/
+dist/
+publish/
 x64/
 x86/
 [Aa][Rr][Mm]/

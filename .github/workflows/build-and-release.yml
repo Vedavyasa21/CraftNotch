@@ -27,14 +27,16 @@ jobs:
 
     - name: Publish Standalone Binary
       run: |
-        dotnet publish src/CraftNotch/CraftNotch.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish/
-        Compress-Archive -Path publish/* -DestinationPath CraftNotch-win-x64.zip
+        dotnet publish src/CraftNotch/CraftNotch.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:DebugSymbols=false -o publish/
+        Compress-Archive -Path publish/CraftNotch.exe -DestinationPath CraftNotch-win-x64.zip
 
     - name: Upload Artifact
       uses: actions/upload-artifact@v4
       with:
         name: CraftNotch-win-x64
-        path: CraftNotch-win-x64.zip
+        path: |
+          publish/CraftNotch.exe
+          CraftNotch-win-x64.zip
 
     - name: Create GitHub Release
       if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
@@ -46,9 +48,8 @@ jobs:
           ## 🚀 CraftNotch v1.0.0 — Desktop Notch & Dynamic Island for Windows
           
           ### 📥 Direct Download & Run:
-          1. Download **`CraftNotch-win-x64.zip`** from Assets below.
-          2. Extract the zip to any folder.
-          3. Double-click **`CraftNotch.exe`** to launch! (Completely self-contained, no .NET install required).
+          1. Download **`CraftNotch.exe`** directly from Assets below (single standalone executable — no installation or `.NET` required).
+          2. Double-click **`CraftNotch.exe`** to launch immediately! *(Or download `CraftNotch-win-x64.zip` if you prefer an archive).*
           
           ### 🌟 Key Features:
           - **Dynamic Island & Hardware Notch**: Apple-style concave fillets and smooth animations.
@@ -62,7 +63,9 @@ jobs:
           - **Mobile Companion Deck**: Web deck on `http://127.0.0.1:48823/` with virtual touchpad & remote controls.
           - **Smart Fullscreen Occlusion**: Auto-slims or hides during fullscreen games.
           - **Pixel Virtual Pet**: Vector companion with Cat, Dog, and Fox animations.
-        files: CraftNotch-win-x64.zip
+        files: |
+          publish/CraftNotch.exe
+          CraftNotch-win-x64.zip
         generate_release_notes: false
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -10,11 +10,10 @@ An open-source desktop dynamic island and hardware notch companion for Windows 1
 
 ## 📥 Direct Download & Run
 
-You don't need to install .NET or build anything! A pre-compiled, self-contained standalone build is available directly on GitHub Releases:
+You don't need to install `.NET` or extract any extra DLLs! A single, self-contained executable is available directly on GitHub Releases:
 
-1. **[Download Latest CraftNotch (v1.0.0)](https://github.com/Vedavyasa21/CraftNotch/releases/latest)** (or directly grab [`CraftNotch-win-x64.zip`](https://github.com/Vedavyasa21/CraftNotch/releases/latest/download/CraftNotch-win-x64.zip)).
-2. Extract the ZIP archive anywhere on your PC.
-3. Double-click **`CraftNotch.exe`** to start immediately.
+1. **[Download `CraftNotch.exe` (Latest Release)](https://github.com/Vedavyasa21/CraftNotch/releases/latest/download/CraftNotch.exe)** *(or download the zipped archive [`CraftNotch-win-x64.zip`](https://github.com/Vedavyasa21/CraftNotch/releases/latest/download/CraftNotch-win-x64.zip))*.
+2. Double-click **`CraftNotch.exe`** to run immediately on any Windows 10/11 (x64) PC.
 
 ---
 
