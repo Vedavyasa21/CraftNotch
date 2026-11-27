@@ -1,19 +1,37 @@
-﻿using System;
-using CraftNotch.Models;
+using System;
 
 namespace CraftNotch.Models;
 
 public class AppSettings
 {
     public IslandShape Shape { get; set; } = IslandShape.Island;
+    public IslandEdge Edge { get; set; } = IslandEdge.Top;
     public IslandPosition Position { get; set; } = IslandPosition.Center;
-    public bool StartWithWindows { get; set; } = false;
+    public IdleFaceKind IdleFace { get; set; } = IdleFaceKind.TimeWeather;
+    public bool StartWithWindows { get; set; }
     public bool DeckServerEnabled { get; set; } = true;
     public int DeckPort { get; set; } = 48823;
     public bool VirtualPetEnabled { get; set; } = true;
     public PetKind PetKind { get; set; } = PetKind.Cat;
     public bool AutoHideInFullscreen { get; set; } = true;
+    public bool GameOverlayInFullscreen { get; set; } = true;
     public bool AudioVisualizerEnabled { get; set; } = true;
+    public bool AlbumAmbientGlow { get; set; } = true;
     public bool GlobalHotkeyEnabled { get; set; } = true;
     public bool AgentMonitorEnabled { get; set; } = true;
+    public bool NotificationsEnabled { get; set; } = true;
+    public bool ShowSeconds { get; set; }
+    public IslandLook Look { get; set; } = IslandLook.Glass;
+    public int GlassBlur { get; set; } = 16;
+    public int CornerRoundness { get; set; } = 100;
+    public MotionSpeed MotionSpeed { get; set; } = MotionSpeed.Smooth;
+    public bool ReduceMotion { get; set; }
+    public int FocusMinutes { get; set; } = 25;
+    public int BreakMinutes { get; set; } = 5;
+    public string CountdownName { get; set; } = "";
+    public DateTime? CountdownDate { get; set; }
+    public double Brightness { get; set; } = 100;
+    public bool NightLight { get; set; }
+    public bool LiveWallpaperEnabled { get; set; }
+    public string LiveWallpaperPath { get; set; } = "";
 }

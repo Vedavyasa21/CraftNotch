@@ -34,6 +34,10 @@ public class TrayService : IDisposable
     public const uint CMD_SCREENSHOT = 1007;
     public const uint CMD_SETTINGS = 1009;
     public const uint CMD_DECK = 1010;
+    public const uint CMD_SHELF = 1011;
+    public const uint CMD_CLIPS = 1012;
+    public const uint CMD_NOTICES = 1013;
+    public const uint CMD_TOGGLE_PET = 1014;
     public const uint CMD_EXIT = 1008;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -148,8 +152,12 @@ public class TrayService : IDisposable
                 AppendMenuW(hMenu, MF_SEPARATOR, 0, null);
 
                 AppendMenuW(hMenu, MF_STRING, CMD_TOGGLE_EXPAND, "Toggle Expanded / Compact");
+                AppendMenuW(hMenu, MF_STRING, CMD_SHELF, "Shelf & Files");
+                AppendMenuW(hMenu, MF_STRING, CMD_CLIPS, "Clipboard History");
+                AppendMenuW(hMenu, MF_STRING, CMD_NOTICES, "Notification Centre");
                 AppendMenuW(hMenu, MF_STRING, CMD_SCREENSHOT, "Capture Screen (Snip)");
                 AppendMenuW(hMenu, MF_STRING, CMD_DECK, "Open Mobile Deck Companion");
+                AppendMenuW(hMenu, MF_STRING, CMD_TOGGLE_PET, "Show / Hide Pixel Pet");
                 AppendMenuW(hMenu, MF_SEPARATOR, 0, null);
                 AppendMenuW(hMenu, MF_STRING, CMD_SETTINGS, "Preferences & Settings...");
                 AppendMenuW(hMenu, MF_SEPARATOR, 0, null);

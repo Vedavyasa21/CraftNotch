@@ -13,6 +13,9 @@ public class SettingsService
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "CraftNotch");
     private static readonly string SettingsFilePath = Path.Combine(SettingsFolder, "settings.json");
+
+    /// <summary>Folder shared by the settings, widget, reminder and launcher stores.</summary>
+    public static string DataFolder => SettingsFolder;
     private const string RunRegistryKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string AppRegistryName = "CraftNotch";
 

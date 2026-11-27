@@ -10,6 +10,7 @@ public class AudioService : IDisposable
 
     private IAudioEndpointVolume? _renderVolume;
     private IAudioEndpointVolume? _captureVolume;
+    private IAudioMeterInformation? _renderMeter;
     private AudioEndpointVolumeCallback? _renderCallback;
 
     public float CurrentVolume { get; private set; } = 50f;
@@ -39,6 +40,15 @@ public class AudioService : IDisposable
                     _renderCallback = new AudioEndpointVolumeCallback(this);
                     _renderVolume.RegisterControlChangeNotify(_renderCallback);
                 }
+
+                // Peak meter drives the live equalizer bars.
+                try
+                {
+                    var meterIid = typeof(IAudioMeterInformation).GUID;
+                    renderDevice.Activate(ref meterIid, 1, IntPtr.Zero, out var meterObj);
+                    _renderMeter = meterObj as IAudioMeterInformation;
+                }
+                catch { }
             }
 
             // Default audio recording device (eCapture, eCommunications / eMultimedia)
@@ -91,6 +101,20 @@ public class AudioService : IDisposable
             IsMicMuted = !mute;
             MicMuteChanged?.Invoke(IsMicMuted);
         }
+    }
+
+    /// <summary>Current output peak level (0..1), or 0 when unavailable.</summary>
+    public float GetPeakLevel()
+    {
+        try
+        {
+            if (_renderMeter != null && _renderMeter.GetPeakValue(out float peak) == 0)
+            {
+                return Math.Clamp(peak, 0f, 1f);
+            }
+        }
+        catch { }
+        return 0f;
     }
 
     internal void OnNotifyVolume(float level, bool mute)
@@ -161,6 +185,13 @@ public class AudioService : IDisposable
         int SetMute([MarshalAs(UnmanagedType.Bool)] bool bMute, Guid pguidEventContext);
         [PreserveSig]
         int GetMute([MarshalAs(UnmanagedType.Bool)] out bool pbMute);
+    }
+
+    [Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioMeterInformation
+    {
+        [PreserveSig]
+        int GetPeakValue(out float pfPeak);
     }
 
     [Guid("657804FA-D6AD-4496-8A60-352752AF4F4E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

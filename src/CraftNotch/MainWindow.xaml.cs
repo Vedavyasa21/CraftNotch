@@ -1,14 +1,18 @@
-﻿using System;
+using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
-using System.Windows.Media.Animation;
+using System.Windows.Media;
+using System.Windows.Media.Effects;
 using System.Windows.Threading;
+using CraftNotch.Animation;
 using CraftNotch.Models;
+using CraftNotch.Controls;
 using CraftNotch.Services;
 using CraftNotch.ViewModels;
 
@@ -16,12 +20,33 @@ namespace CraftNotch;
 
 public partial class MainWindow : Window
 {
-    private const int HOTKEY_ID = 9001;
+    private const int HotkeyToggle = 9001;
+    private const int HotkeySnip = 9002;
+
+    private readonly DispatcherTimer _cursorTracker;
+    private readonly DispatcherTimer _hoverTimer;
+    private readonly DispatcherTimer _glassTimer;
+    private readonly GlassSurfaceService _glassSurface = new();
+
+    // The island's size and corner are driven by the same damped springs the
+    // reference app uses: card opens with a slight overshoot, everything else settles.
+    private readonly SpringValue _springWidth = new(236, SpringPreset.Settle);
+    private readonly SpringValue _springHeight = new(34, SpringPreset.Settle);
+    private readonly SpringValue _springCorner = new(17, SpringPreset.Settle);
+    private bool _animating;
+    private long _lastFrameTimestamp;
+
+    // Album art entry: the reference flips the artwork a quarter turn, past
+    // edge-on, and settles it with a back-out so it lands with a tiny wobble.
+    private ScaleTransform? _artScale;
+    private bool _artAnimating;
+    private long _artStartTimestamp;
+
     private IntPtr _hwnd;
     private HwndSource? _hwndSource;
-    private readonly DispatcherTimer _cursorTracker;
-    private bool _isMouseInsideNotch;
     private TrayService? _trayService;
+    private bool _pointerInside;
+    private bool _hotkeysRegistered;
 
     public MainViewModel ViewModel { get; }
 
@@ -30,11 +55,33 @@ public partial class MainWindow : Window
         InitializeComponent();
         ViewModel = new MainViewModel();
         DataContext = ViewModel;
-
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
+
+        // Every chip, tab and button in the card answers a press with the
+        // reference's damped pulse.
+        AddHandler(PreviewMouseLeftButtonDownEvent,
+            new MouseButtonEventHandler((_, e) => TapFeedback.PulseFromSource(e.OriginalSource)), true);
 
         _cursorTracker = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
         _cursorTracker.Tick += CursorTracker_Tick;
+
+        _glassTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(140) };
+        _glassTimer.Tick += (_, _) => CaptureGlass();
+
+        _hoverTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(140) };
+        _hoverTimer.Tick += (_, _) =>
+        {
+            _hoverTimer.Stop();
+            if (_pointerInside) ViewModel.OnPointerEnter();
+        };
+
+        Loaded += (_, _) =>
+        {
+            SyncMotionSettings();
+            ApplyShapeLayout(ViewModel.Shape);
+            ApplyModeLayout(ViewModel.Mode, animate: false);
+            ApplyLook();
+        };
     }
 
     protected override async void OnSourceInitialized(EventArgs e)
@@ -47,49 +94,50 @@ public partial class MainWindow : Window
             _hwndSource = HwndSource.FromHwnd(_hwnd);
             _hwndSource?.AddHook(HwndMessageHook);
 
-            // Position window at primary screen edge
-            UpdateWindowPosition();
-
-            // Apply Win32 Styles: ToolWindow, TopMost, Layered, NoActivate, Transparent (click-through)
             var exStyle = Win32Helper.GetWindowLongPtr(_hwnd, Win32Helper.GWL_EXSTYLE).ToInt64();
-            exStyle |= Win32Helper.WS_EX_TOOLWINDOW | Win32Helper.WS_EX_TOPMOST | Win32Helper.WS_EX_LAYERED | Win32Helper.WS_EX_NOACTIVATE;
+            exStyle |= Win32Helper.WS_EX_TOOLWINDOW | Win32Helper.WS_EX_TOPMOST |
+                       Win32Helper.WS_EX_LAYERED | Win32Helper.WS_EX_NOACTIVATE;
             Win32Helper.SetWindowLongPtr(_hwnd, Win32Helper.GWL_EXSTYLE, new IntPtr(exStyle));
-
-            // Start with click-through enabled
             Win32Helper.EnableClickThrough(_hwnd);
             Win32Helper.MakeTopMost(_hwnd);
 
-            // Register global hotkey (Win + Alt + N)
-            Win32Helper.RegisterHotKey(_hwnd, HOTKEY_ID, Win32Helper.MOD_WIN | Win32Helper.MOD_ALT | Win32Helper.MOD_NOREPEAT, 0x4E); // 0x4E = 'N'
+            RegisterHotkeys();
 
-            // Register for clipboard updates
             Win32Helper.AddClipboardFormatListener(_hwnd);
 
-            // Initialize System Tray Icon
             _trayService = new TrayService(_hwnd);
             _trayService.CommandSelected += OnTrayCommandSelected;
             _trayService.Initialize();
 
-            // Exclude from Windows Aero Peek
             int excludeFromPeek = 1;
             Win32Helper.DwmSetWindowAttribute(_hwnd, 12, ref excludeFromPeek, sizeof(int));
 
-            // Start cursor hit-testing tracker
             _cursorTracker.Start();
 
-            // Initialize Services
-            await ViewModel.InitializeAsync();
-
-            // Initial pill size & shape
+            UpdateWindowPosition();
             ApplyShapeLayout(ViewModel.Shape);
             ApplyModeLayout(ViewModel.Mode, animate: false);
+
+            await ViewModel.InitializeAsync();
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Error in OnSourceInitialized: {ex}");
+            Debug.WriteLine($"[MainWindow] Init error: {ex}");
         }
     }
 
+    private void RegisterHotkeys()
+    {
+        if (_hwnd == IntPtr.Zero || _hotkeysRegistered || !ViewModel.SettingsService.Settings.GlobalHotkeyEnabled) return;
+
+        _hotkeysRegistered =
+            Win32Helper.RegisterHotKey(_hwnd, HotkeyToggle, Win32Helper.MOD_WIN | Win32Helper.MOD_ALT | Win32Helper.MOD_NOREPEAT, 0x4E) &&
+            Win32Helper.RegisterHotKey(_hwnd, HotkeySnip, Win32Helper.MOD_WIN | Win32Helper.MOD_ALT | Win32Helper.MOD_NOREPEAT, 0x53);
+    }
+
+    // ==========================================
+    // WINDOW PLACEMENT
+    // ==========================================
     private void UpdateWindowPosition()
     {
         double screenWidth = SystemParameters.PrimaryScreenWidth;
@@ -97,12 +145,481 @@ public partial class MainWindow : Window
 
         Left = ViewModel.Position switch
         {
-            IslandPosition.Left => 24,
-            IslandPosition.Right => screenWidth - Width - 24,
-            _ => (screenWidth - Width) / 2
+            IslandPosition.Left => 0,
+            IslandPosition.Right => Math.Max(0, screenWidth - Width),
+            _ => Math.Max(0, (screenWidth - Width) / 2)
         };
 
-        Top = ViewModel.Position == IslandPosition.Bottom ? screenHeight - Height : 0;
+        Top = ViewModel.Edge == IslandEdge.Bottom ? Math.Max(0, screenHeight - Height) : 0;
+    }
+
+    private void ApplyShapeLayout(IslandShape shape)
+    {
+        bool isBottom = ViewModel.Edge == IslandEdge.Bottom;
+        IslandContainer.VerticalAlignment = isBottom ? VerticalAlignment.Bottom : VerticalAlignment.Top;
+        IslandContainer.HorizontalAlignment = HorizontalAlignment.Center;
+
+        IslandContainer.Margin = shape == IslandShape.Notch
+            ? new Thickness(0)
+            : new Thickness(0, isBottom ? 0 : 6, 0, isBottom ? 6 : 0);
+
+        // The notch hangs from the edge and flares into it; the island floats free.
+        IslandContainer.Notch = shape == IslandShape.Notch;
+        IslandContainer.Edge = isBottom ? ChromeEdge.Bottom : ChromeEdge.Top;
+    }
+
+    private void ApplyModeLayout(IslandMode mode, bool animate, bool isTabResize = false)
+    {
+        (double targetWidth, double targetHeight, double radius) = LayoutFor(mode);
+
+        if (targetWidth <= 0)
+        {
+            _glassTimer.Stop();
+            StopAnimation();
+            _springWidth.JumpTo(0);
+            _springHeight.JumpTo(0);
+            _springCorner.JumpTo(0);
+            ApplySpringFrame();
+            IslandContainer.Opacity = 0;
+            Width = 1;
+            Height = 1;
+            UpdateWindowPosition();
+            return;
+        }
+
+        // Bouncy preset only when opening the card; tab resizes and collapses settle cleanly.
+        var preset = mode == IslandMode.Expanded && !isTabResize ? SpringPreset.Open : SpringPreset.Settle;
+        _springWidth.Preset = preset;
+        _springHeight.Preset = preset;
+        _springCorner.Preset = preset;
+
+        IslandContainer.Opacity = 1;
+        UpdateAmbientGlowVisibility();
+        UpdateStrokeForMode(mode);
+
+        if (GlassLayer.Visibility == Visibility.Visible && !_glassTimer.IsEnabled)
+            _glassTimer.Start();
+
+        if (!animate || Motion.ReduceMotion)
+        {
+            _springWidth.JumpTo(targetWidth);
+            _springHeight.JumpTo(targetHeight);
+            _springCorner.JumpTo(radius);
+            ApplySpringFrame();
+            return;
+        }
+
+        _springWidth.MoveTo(targetWidth);
+        _springHeight.MoveTo(targetHeight);
+        _springCorner.MoveTo(radius);
+        StartAnimation();
+    }
+
+    private (double Width, double Height, double Radius) LayoutFor(IslandMode mode)
+    {
+        double scale = Math.Clamp(ViewModel.SettingsService.Settings.CornerRoundness / 100.0, 0.0, 1.0);
+        return mode switch
+        {
+            IslandMode.Expanded => (400, ExpandedHeightFor(ViewModel.SelectedPanel), Math.Round(22 * scale, 1)),
+            IslandMode.Compact => (string.IsNullOrWhiteSpace(ViewModel.Media.Title) ? 212 : 280, 36, Math.Round(18 * scale, 1)),
+            IslandMode.Hud => ViewModel.HudIsWide ? (380, 72, Math.Round(20 * scale, 1)) : (236, 36, Math.Round(18 * scale, 1)),
+            IslandMode.Overlay => (322, 24, Math.Round(12 * scale, 1)),
+            IslandMode.Slim => (96, 5, 2.5),
+            IslandMode.Hidden => (0, 0, 0),
+            _ => (IdleWidthFor(ViewModel.IdleFace), 32, Math.Round(16 * scale, 1))
+        };
+    }
+
+    private static double IdleWidthFor(IdleFaceKind face) => face switch
+    {
+        IdleFaceKind.Clean => 128,
+        IdleFaceKind.Time => 128,
+        IdleFaceKind.Weather => 136,
+        IdleFaceKind.Battery => 136,
+        IdleFaceKind.Date => 148,
+        IdleFaceKind.Pet => 164,
+        IdleFaceKind.Countdown => 176,
+        IdleFaceKind.TimeWeather => 184,
+        IdleFaceKind.SystemStats => 212,
+        _ => 184
+    };
+
+    private double ExpandedHeightFor(CardPanel panel) => panel switch
+    {
+        CardPanel.Chat => 150,
+        CardPanel.Shelf => 156 + Math.Clamp(ViewModel.ShelfFiles.Count, 0, 3) * 26,
+        CardPanel.Launcher => 160,
+        CardPanel.Media => 186,
+        CardPanel.Call => 176,
+        CardPanel.Widgets => 192,
+        CardPanel.Clipboard => 196,
+        CardPanel.Tiles => 196,
+        CardPanel.Controls => 204,
+        CardPanel.Deck => 216,
+        CardPanel.Agents => 220,
+        CardPanel.Notifications => 232,
+        CardPanel.Web => 232,
+        _ => 166
+    };
+
+    private void UpdateAmbientGlowVisibility()
+    {
+        if (AmbientGlowLayer == null) return;
+        bool show = ViewModel.Mode == IslandMode.Expanded
+                    && ViewModel.SelectedPanel == CardPanel.Media
+                    && ViewModel.AlbumAmbientGlow
+                    && ViewModel.Media.Thumbnail != null;
+        AmbientGlowLayer.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void UpdateStrokeForMode(IslandMode mode)
+    {
+        var settings = ViewModel.SettingsService.Settings;
+        if (IsGlassyLook(settings.Look)) return;
+
+        byte alpha = mode == IslandMode.Expanded ? (byte)0x2E : (byte)0x18;
+        IslandContainer.Stroke = new SolidColorBrush(Color.FromArgb(alpha, 0xFF, 0xFF, 0xFF));
+    }
+
+    private static bool IsGlassyLook(IslandLook look) => look is
+        IslandLook.Acrylic or IslandLook.Glass or IslandLook.CandyGlass or
+        IslandLook.Rose or IslandLook.Lavender or IslandLook.Peach or IslandLook.Sakura;
+
+    private void StartAnimation()
+    {
+        if (_animating) return;
+        _animating = true;
+        _lastFrameTimestamp = Stopwatch.GetTimestamp();
+        CompositionTarget.Rendering += OnAnimationFrame;
+    }
+
+    private void StopAnimation()
+    {
+        if (!_animating) return;
+        _animating = false;
+        CompositionTarget.Rendering -= OnAnimationFrame;
+    }
+
+    private void OnAnimationFrame(object? sender, EventArgs e)
+    {
+        long now = Stopwatch.GetTimestamp();
+        double dt = (now - _lastFrameTimestamp) / (double)Stopwatch.Frequency;
+        if (dt <= 0) return;
+        _lastFrameTimestamp = now;
+        dt = Math.Min(dt, 0.05);
+
+        // "Animation speed" scales delta time, exactly like the reference: Quick
+        // finishes in about a third less time, it does not change the curve.
+        double scaled = dt * Motion.Speed;
+        _springWidth.Step(scaled);
+        _springHeight.Step(scaled);
+        _springCorner.Step(scaled);
+
+        ApplySpringFrame();
+
+        if (_springWidth.IsSettled && _springHeight.IsSettled && _springCorner.IsSettled)
+            StopAnimation();
+    }
+
+    private void ApplySpringFrame()
+    {
+        double width = Math.Max(0, _springWidth.Value);
+        double height = Math.Max(0, _springHeight.Value);
+
+        IslandContainer.Width = width;
+        IslandContainer.Height = height;
+        IslandContainer.Corner = Math.Max(0, _springCorner.Value);
+
+        // The window hugs the island, with transparent padding so the drop shadow
+        // is never cut off. It follows the spring, so nothing clips mid-flight.
+        int windowWidth = (int)Math.Ceiling(width + 56);
+        int windowHeight = (int)Math.Ceiling(height + 40);
+
+        if (Width != windowWidth || Height != windowHeight)
+        {
+            Width = windowWidth;
+            Height = windowHeight;
+            UpdateWindowPosition();
+        }
+    }
+
+    private void PlayAlbumArtIntro()
+    {
+        if (Motion.ReduceMotion || AlbumArt == null) return;
+
+        if (_artScale == null)
+        {
+            _artScale = new ScaleTransform(1, 1);
+            AlbumArt.RenderTransformOrigin = new Point(0.5, 0.5);
+            AlbumArt.RenderTransform = _artScale;
+        }
+
+        if (!_artAnimating)
+        {
+            _artAnimating = true;
+            CompositionTarget.Rendering += OnAlbumArtFrame;
+        }
+
+        _artStartTimestamp = Stopwatch.GetTimestamp();
+    }
+
+    private void OnAlbumArtFrame(object? sender, EventArgs e)
+    {
+        double age = (Stopwatch.GetTimestamp() - _artStartTimestamp) / (double)Stopwatch.Frequency;
+        age *= Motion.Speed;
+
+        const double flipIn = 0.18;
+        const double flipOut = 0.26;
+        double angle;
+        double open;
+
+        if (age < flipIn)
+        {
+            double t = age / flipIn;
+            angle = 90 * t * t;
+            open = t;
+        }
+        else if (age < flipIn + flipOut)
+        {
+            double u = (age - flipIn) / flipOut;
+            double v = u - 1;
+            double backOut = 1 + 2.1 * v * v * v + 1.1 * v * v;
+            angle = -90 * (1 - backOut);
+            open = backOut > 1 ? 1 : backOut;
+        }
+        else
+        {
+            _artScale!.ScaleX = 1;
+            _artScale.ScaleY = 1;
+            _artAnimating = false;
+            CompositionTarget.Rendering -= OnAlbumArtFrame;
+            return;
+        }
+
+        // The angle is squeezed onto the X axis: cos(90°) is edge-on, which is
+        // the same flip the reference draws with a perspective matrix. The
+        // overall 0.86 -> 1.0 pop rides along with it.
+        double radians = angle * Math.PI / 180;
+        double rise = 1 - 0.14 * (1 - Math.Clamp(open, 0, 1));
+        _artScale!.ScaleX = rise * Math.Max(0.02, Math.Abs(Math.Cos(radians)));
+        _artScale.ScaleY = rise;
+    }
+
+    private void ApplyLook()
+    {
+        var settings = ViewModel.SettingsService.Settings;
+        bool glassy = IsGlassyLook(settings.Look);
+
+        GlassLayer.Visibility = glassy ? Visibility.Visible : Visibility.Collapsed;
+        _glassSurface.SetCaptureExclusion(_hwnd, glassy);
+
+        if (glassy)
+        {
+            if (GlassImage.Effect is BlurEffect blur)
+            {
+                blur.Radius = settings.Look switch
+                {
+                    IslandLook.Acrylic => Math.Max(1, settings.GlassBlur),
+                    IslandLook.CandyGlass => Math.Max(1, settings.GlassBlur * 1.9),
+                    _ => Math.Max(1, settings.GlassBlur * 1.45)
+                };
+            }
+
+            GlassTint.Background = new SolidColorBrush(settings.Look switch
+            {
+                IslandLook.Acrylic => Color.FromArgb(0x90, 0x0B, 0x0D, 0x14),
+                IslandLook.Rose => Color.FromArgb(0x74, 0x2C, 0x10, 0x19),
+                IslandLook.Lavender => Color.FromArgb(0x74, 0x1D, 0x15, 0x30),
+                IslandLook.Peach => Color.FromArgb(0x74, 0x2D, 0x1A, 0x11),
+                IslandLook.Sakura => Color.FromArgb(0x74, 0x2E, 0x14, 0x22),
+                IslandLook.CandyGlass => Color.FromArgb(0x5E, 0xFF, 0xFF, 0xFF),
+                _ => Color.FromArgb(0x5A, 0x06, 0x08, 0x0D)
+            });
+
+            IslandContainer.Fill = Brushes.Transparent;
+            IslandContainer.Stroke = new SolidColorBrush(settings.Look switch
+            {
+                IslandLook.Rose => Color.FromArgb(0x72, 0xFF, 0x9E, 0xBE),
+                IslandLook.Lavender => Color.FromArgb(0x72, 0xC3, 0xA6, 0xFF),
+                IslandLook.Peach => Color.FromArgb(0x72, 0xFF, 0xB3, 0x8A),
+                IslandLook.Sakura => Color.FromArgb(0x72, 0xFF, 0xC4, 0xD2),
+                IslandLook.CandyGlass => Color.FromArgb(0x88, 0xFF, 0xFF, 0xFF),
+                IslandLook.Acrylic => Color.FromArgb(0x36, 0xFF, 0xFF, 0xFF),
+                _ => Color.FromArgb(0x62, 0xFF, 0xFF, 0xFF)
+            });
+
+            if (!_glassTimer.IsEnabled)
+            {
+                CaptureGlass();
+                _glassTimer.Start();
+            }
+        }
+        else
+        {
+            _glassTimer.Stop();
+            GlassImage.Source = null;
+            IslandContainer.Fill = settings.Look switch
+            {
+                IslandLook.PureBlack => Brushes.Black,
+                IslandLook.Graphite => new SolidColorBrush(Color.FromRgb(0x1C, 0x1C, 0x1E)),
+                _ => new SolidColorBrush(Color.FromArgb(0xEB, 0x09, 0x0B, 0x11))
+            };
+            UpdateStrokeForMode(ViewModel.Mode);
+        }
+    }
+
+    private void CaptureGlass()
+    {
+        if (_hwnd == IntPtr.Zero || GlassLayer.Visibility != Visibility.Visible) return;
+
+        double width = IslandContainer.ActualWidth;
+        double height = IslandContainer.ActualHeight;
+        if (width < 2 || height < 2) return;
+
+        Point origin = IslandContainer.PointToScreen(new Point(0, 0));
+        double scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        var deviceRect = new Rect(origin.X, origin.Y, width * scale, height * scale);
+
+        var backdrop = _glassSurface.Capture(deviceRect, 3.0);
+        if (backdrop != null) GlassImage.Source = backdrop;
+    }
+
+    private void SyncMotionSettings()
+    {
+        Motion.ReduceMotion = ViewModel.ReduceMotion || Motion.WindowsAnimationsOff();
+        Motion.Speed = ViewModel.AnimationSpeed == MotionSpeed.Quick ? 1.5 : 1.0;
+    }
+
+    private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(MainViewModel.Mode):
+                ApplyModeLayout(ViewModel.Mode, animate: true);
+                if (ViewModel.Mode == IslandMode.Expanded && ViewModel.SelectedPanel == CardPanel.Media)
+                    PlayAlbumArtIntro();
+                break;
+            case nameof(MainViewModel.SelectedPanel):
+                if (ViewModel.Mode == IslandMode.Expanded)
+                {
+                    ApplyModeLayout(IslandMode.Expanded, animate: true, isTabResize: true);
+                    if (ViewModel.SelectedPanel == CardPanel.Media)
+                        PlayAlbumArtIntro();
+                }
+                break;
+            case nameof(MainViewModel.IdleFace):
+                if (ViewModel.Mode == IslandMode.Idle)
+                    ApplyModeLayout(IslandMode.Idle, animate: true);
+                break;
+            case nameof(MainViewModel.ShelfSummary):
+                if (ViewModel.Mode == IslandMode.Expanded && ViewModel.SelectedPanel == CardPanel.Shelf)
+                    ApplyModeLayout(IslandMode.Expanded, animate: true, isTabResize: true);
+                break;
+            case nameof(MainViewModel.AlbumAmbientGlow):
+            case nameof(MainViewModel.Media):
+                UpdateAmbientGlowVisibility();
+                break;
+            case nameof(MainViewModel.HudIsWide):
+                if (ViewModel.Mode == IslandMode.Hud)
+                    ApplyModeLayout(IslandMode.Hud, animate: true);
+                break;
+            case nameof(MainViewModel.Shape):
+                ApplyShapeLayout(ViewModel.Shape);
+                ApplyModeLayout(ViewModel.Mode, animate: false);
+                break;
+            case nameof(MainViewModel.Edge):
+            case nameof(MainViewModel.Position):
+                ApplyShapeLayout(ViewModel.Shape);
+                UpdateWindowPosition();
+                ApplyModeLayout(ViewModel.Mode, animate: false);
+                break;
+            case nameof(MainViewModel.AnimationSpeed):
+            case nameof(MainViewModel.ReduceMotion):
+                SyncMotionSettings();
+                break;
+        }
+    }
+
+    // ==========================================
+    // POINTER HIT TESTING
+    // ==========================================
+    private void CursorTracker_Tick(object? sender, EventArgs e)
+    {
+        try
+        {
+            if (_hwnd == IntPtr.Zero || !IsLoaded) return;
+
+            if (!Win32Helper.GetCursorPos(out var screenPoint)) return;
+            if (IslandContainer.ActualWidth <= 1 || IslandContainer.ActualHeight <= 1)
+            {
+                Win32Helper.EnableClickThrough(_hwnd);
+                return;
+            }
+
+            var windowPoint = PointFromScreen(new Point(screenPoint.X, screenPoint.Y));
+            var origin = IslandContainer.TransformToAncestor(this).Transform(new Point(0, 0));
+            var bounds = new Rect(origin, new Size(IslandContainer.ActualWidth, IslandContainer.ActualHeight));
+            bool isOverIsland = bounds.Contains(windowPoint);
+
+            if (isOverIsland && !_pointerInside)
+            {
+                _pointerInside = true;
+                Win32Helper.DisableClickThrough(_hwnd);
+                if (ViewModel.Mode is IslandMode.Idle or IslandMode.Compact)
+                {
+                    _hoverTimer.Stop();
+                    _hoverTimer.Start();
+                }
+                else
+                {
+                    ViewModel.OnPointerEnter();
+                }
+            }
+            else if (!isOverIsland && _pointerInside)
+            {
+                _pointerInside = false;
+                _hoverTimer.Stop();
+                ViewModel.OnPointerLeave();
+            }
+
+            if (!isOverIsland)
+            {
+                Win32Helper.EnableClickThrough(_hwnd);
+            }
+        }
+        catch { }
+    }
+
+    // ==========================================
+    // MESSAGES / TRAY
+    // ==========================================
+    private IntPtr HwndMessageHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == Win32Helper.WM_CLIPBOARDUPDATE)
+        {
+            ViewModel.ClipboardService.OnClipboardUpdated();
+        }
+        else if (msg == Win32Helper.WM_HOTKEY)
+        {
+            int id = wParam.ToInt32();
+            if (id == HotkeyToggle)
+            {
+                ViewModel.ToggleExpanded();
+                handled = true;
+            }
+            else if (id == HotkeySnip)
+            {
+                ScreenshotService.TriggerSnip();
+                handled = true;
+            }
+        }
+        else if (msg == TrayService.WM_TRAYICON)
+        {
+            _trayService?.HandleWindowMessage(msg, wParam, lParam, ViewModel.Shape, ViewModel.Position);
+            handled = true;
+        }
+
+        return IntPtr.Zero;
     }
 
     private void OnTrayCommandSelected(uint cmd)
@@ -111,318 +628,452 @@ public partial class MainWindow : Window
         {
             case TrayService.CMD_SHAPE_ISLAND:
                 ViewModel.Shape = IslandShape.Island;
+                ViewModel.SettingsService.Settings.Shape = IslandShape.Island;
+                ViewModel.SettingsService.Save();
                 break;
             case TrayService.CMD_SHAPE_NOTCH:
                 ViewModel.Shape = IslandShape.Notch;
+                ViewModel.SettingsService.Settings.Shape = IslandShape.Notch;
+                ViewModel.SettingsService.Save();
                 break;
             case TrayService.CMD_POS_CENTER:
-                ViewModel.Position = IslandPosition.Center;
-                UpdateWindowPosition();
-                break;
             case TrayService.CMD_POS_LEFT:
-                ViewModel.Position = IslandPosition.Left;
-                UpdateWindowPosition();
-                break;
             case TrayService.CMD_POS_RIGHT:
-                ViewModel.Position = IslandPosition.Right;
-                UpdateWindowPosition();
+                ViewModel.Position = cmd switch
+                {
+                    TrayService.CMD_POS_LEFT => IslandPosition.Left,
+                    TrayService.CMD_POS_RIGHT => IslandPosition.Right,
+                    _ => IslandPosition.Center
+                };
+                ViewModel.SettingsService.Settings.Position = ViewModel.Position;
+                ViewModel.SettingsService.Save();
                 break;
             case TrayService.CMD_TOGGLE_EXPAND:
-                ViewModel.Mode = ViewModel.Mode == IslandMode.Expanded ? IslandMode.Idle : IslandMode.Expanded;
+                ViewModel.ToggleExpanded();
+                break;
+            case TrayService.CMD_SHELF:
+                ViewModel.SelectedPanel = CardPanel.Shelf;
+                ViewModel.Mode = IslandMode.Expanded;
+                break;
+            case TrayService.CMD_CLIPS:
+                ViewModel.SelectedPanel = CardPanel.Clipboard;
+                ViewModel.Mode = IslandMode.Expanded;
+                break;
+            case TrayService.CMD_NOTICES:
+                ViewModel.SelectedPanel = CardPanel.Notifications;
+                ViewModel.Mode = IslandMode.Expanded;
                 break;
             case TrayService.CMD_SCREENSHOT:
-                BtnScreenshot_Click(this, new RoutedEventArgs());
+                CaptureScreenshot();
                 break;
             case TrayService.CMD_DECK:
                 OpenMobileDeck();
+                break;
+            case TrayService.CMD_TOGGLE_PET:
+                ViewModel.IsPetEnabled = !ViewModel.IsPetEnabled;
+                ViewModel.SettingsService.Settings.VirtualPetEnabled = ViewModel.IsPetEnabled;
+                ViewModel.SettingsService.Save();
                 break;
             case TrayService.CMD_SETTINGS:
                 OpenSettings();
                 break;
             case TrayService.CMD_EXIT:
                 Close();
-                Application.Current.Shutdown();
                 break;
         }
     }
 
-    private IntPtr HwndMessageHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    // ==========================================
+    // MEDIA
+    // ==========================================
+    private async void BtnPlayPause_Click(object sender, RoutedEventArgs e) => await ViewModel.PlayPauseAsync();
+    private async void BtnNext_Click(object sender, RoutedEventArgs e) => await ViewModel.NextAsync();
+    private async void BtnPrev_Click(object sender, RoutedEventArgs e) => await ViewModel.PreviousAsync();
+    private async void BtnShuffle_Click(object sender, RoutedEventArgs e) => await ViewModel.ToggleShuffleAsync();
+    private async void BtnRepeat_Click(object sender, RoutedEventArgs e) => await ViewModel.CycleRepeatAsync();
+
+    private async void SeekSlider_MouseUp(object sender, MouseButtonEventArgs e)
     {
-        if (msg == Win32Helper.WM_CLIPBOARDUPDATE)
-        {
-            ViewModel.ClipboardService.OnClipboardUpdated();
-        }
-        else if (msg == Win32Helper.WM_HOTKEY && wParam.ToInt32() == HOTKEY_ID)
-        {
-            ViewModel.Mode = ViewModel.Mode == IslandMode.Expanded ? IslandMode.Idle : IslandMode.Expanded;
-            handled = true;
-        }
-        else if (msg == TrayService.WM_TRAYICON)
-        {
-            _trayService?.HandleWindowMessage(msg, wParam, lParam, ViewModel.Shape, ViewModel.Position);
-            handled = true;
-        }
-        return IntPtr.Zero;
+        if (sender is Slider slider) await ViewModel.SeekAsync(slider.Value);
     }
 
-    private void CursorTracker_Tick(object? sender, EventArgs e)
+    private async void WavySlider_SeekCompleted(object? sender, double value)
     {
+        await ViewModel.SeekAsync(value);
+    }
+
+    private void BtnToggleMute_Click(object sender, RoutedEventArgs e) => ViewModel.AudioService.ToggleMute();
+
+    // ==========================================
+    // FOCUS
+    // ==========================================
+    private void BtnPomodoro_Click(object sender, RoutedEventArgs e) => ViewModel.TogglePomodoro();
+    private void BtnResetPomodoro_Click(object sender, RoutedEventArgs e) => ViewModel.ResetPomodoro();
+
+    // ==========================================
+    // TO-DO
+    // ==========================================
+    private void BtnAddTodo_Click(object sender, RoutedEventArgs e) => ViewModel.AddTodo();
+
+    private void NewTodo_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        ViewModel.AddTodo();
+        e.Handled = true;
+    }
+
+    private void TodoToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: TodoItem item }) ViewModel.ToggleTodo(item);
+    }
+
+    private void TodoRemove_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: TodoItem item }) ViewModel.RemoveTodo(item);
+    }
+
+    // ==========================================
+    // SHELF
+    // ==========================================
+    private void ShelfItem_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (GetShelfPath(sender) is not { } path) return;
+        try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
+        catch { }
+    }
+
+    private static string? GetShelfPath(object sender)
+    {
+        if (sender is FrameworkElement { DataContext: ShelfItem item } && File.Exists(item.FilePath))
+            return item.FilePath;
+        return null;
+    }
+
+    private void ShelfReveal_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: ShelfItem item }) return;
         try
         {
-            if (_hwnd == IntPtr.Zero || !IsLoaded) return;
-
-            if (Win32Helper.GetCursorPos(out var screenPoint))
-            {
-                var windowPoint = PointFromScreen(new Point(screenPoint.X, screenPoint.Y));
-
-                if (IslandContainer.ActualWidth <= 0 || IslandContainer.ActualHeight <= 0) return;
-
-                var bounds = new Rect(
-                    IslandContainer.TransformToAncestor(this).Transform(new Point(0, 0)),
-                    new Size(IslandContainer.ActualWidth, IslandContainer.ActualHeight));
-
-                bool isOverIsland = bounds.Contains(windowPoint);
-
-                if (isOverIsland && !_isMouseInsideNotch)
-                {
-                    _isMouseInsideNotch = true;
-                    Win32Helper.DisableClickThrough(_hwnd);
-                    ViewModel.OnPointerEnter();
-                }
-                else if (!isOverIsland && _isMouseInsideNotch)
-                {
-                    _isMouseInsideNotch = false;
-                    ViewModel.OnPointerLeave();
-                }
-
-                if (!isOverIsland && ViewModel.Mode != IslandMode.Expanded)
-                {
-                    Win32Helper.EnableClickThrough(_hwnd);
-                }
-            }
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{item.FilePath}\"") { UseShellExecute = true });
         }
         catch { }
     }
 
-    private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private void ShelfRemove_Click(object sender, RoutedEventArgs e)
     {
-        if (e.PropertyName == nameof(MainViewModel.Mode))
+        if (sender is FrameworkElement { DataContext: ShelfItem item }) ViewModel.RemoveShelfItem(item);
+    }
+
+    private void BtnOpenShelfSelected_Click(object sender, RoutedEventArgs e)
+    {
+        if (ShelfList.SelectedItem is ShelfItem item && File.Exists(item.FilePath))
         {
-            ApplyModeLayout(ViewModel.Mode, animate: true);
-        }
-        else if (e.PropertyName == nameof(MainViewModel.Shape))
-        {
-            ApplyShapeLayout(ViewModel.Shape);
-        }
-        else if (e.PropertyName == nameof(MainViewModel.Position))
-        {
-            UpdateWindowPosition();
-            ApplyShapeLayout(ViewModel.Shape);
+            try { Process.Start(new ProcessStartInfo(item.FilePath) { UseShellExecute = true }); }
+            catch { }
         }
     }
 
-    private void ApplyShapeLayout(IslandShape shape)
+    private void BtnCopyShelfPath_Click(object sender, RoutedEventArgs e)
     {
-        bool isBottom = ViewModel.Position == IslandPosition.Bottom;
-
-        if (shape == IslandShape.Notch)
+        if (ShelfList.SelectedItem is ShelfItem item)
         {
-            IslandContainer.Margin = new Thickness(0);
-            IslandContainer.CornerRadius = isBottom 
-                ? new CornerRadius(18, 18, 0, 0) 
-                : new CornerRadius(0, 0, 18, 18);
-        }
-        else
-        {
-            IslandContainer.Margin = isBottom ? new Thickness(0, 0, 0, 8) : new Thickness(0, 8, 0, 0);
-            IslandContainer.CornerRadius = new CornerRadius(18);
+            try
+            {
+                System.Windows.Clipboard.SetText(item.FilePath);
+                ViewModel.TriggerHud("📋", "Path copied", item.FileName, 100, notify: true, kind: "Files");
+            }
+            catch { }
         }
     }
 
-    private void ApplyModeLayout(IslandMode mode, bool animate)
+    private void BtnOpenShelfFolder_Click(object sender, RoutedEventArgs e)
     {
-        double targetWidth;
-        double targetHeight;
-        CornerRadius targetRadius;
-
-        IdleContentGrid.Visibility = Visibility.Collapsed;
-        CompactContentGrid.Visibility = Visibility.Collapsed;
-        HudContentGrid.Visibility = Visibility.Collapsed;
-        ExpandedContentGrid.Visibility = Visibility.Collapsed;
-
-        bool isBottom = ViewModel.Position == IslandPosition.Bottom;
-
-        switch (mode)
+        if (ShelfList.SelectedItem is ShelfItem item)
         {
-            case IslandMode.Expanded:
-                targetWidth = 460;
-                targetHeight = 280;
-                targetRadius = ViewModel.Shape == IslandShape.Notch 
-                    ? (isBottom ? new CornerRadius(24, 24, 0, 0) : new CornerRadius(0, 0, 24, 24))
-                    : new CornerRadius(24);
-                ExpandedContentGrid.Visibility = Visibility.Visible;
-                break;
-
-            case IslandMode.Compact:
-                targetWidth = 230;
-                targetHeight = 36;
-                targetRadius = ViewModel.Shape == IslandShape.Notch 
-                    ? (isBottom ? new CornerRadius(18, 18, 0, 0) : new CornerRadius(0, 0, 18, 18))
-                    : new CornerRadius(18);
-                CompactContentGrid.Visibility = Visibility.Visible;
-                break;
-
-            case IslandMode.Hud:
-                targetWidth = 240;
-                targetHeight = 38;
-                targetRadius = ViewModel.Shape == IslandShape.Notch 
-                    ? (isBottom ? new CornerRadius(19, 19, 0, 0) : new CornerRadius(0, 0, 19, 19))
-                    : new CornerRadius(19);
-                HudContentGrid.Visibility = Visibility.Visible;
-                break;
-
-            case IslandMode.Slim:
-                targetWidth = 80;
-                targetHeight = 6;
-                targetRadius = new CornerRadius(3);
-                break;
-
-            case IslandMode.Hidden:
-                targetWidth = 0;
-                targetHeight = 0;
-                targetRadius = new CornerRadius(0);
-                break;
-
-            case IslandMode.Idle:
-            default:
-                targetWidth = 200;
-                targetHeight = 36;
-                targetRadius = ViewModel.Shape == IslandShape.Notch 
-                    ? (isBottom ? new CornerRadius(18, 18, 0, 0) : new CornerRadius(0, 0, 18, 18))
-                    : new CornerRadius(18);
-                IdleContentGrid.Visibility = Visibility.Visible;
-                break;
+            try
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{item.FilePath}\"") { UseShellExecute = true });
+                return;
+            }
+            catch { }
         }
 
-        if (animate && targetWidth > 0)
-        {
-            var ease = new QuinticEase { EasingMode = EasingMode.EaseOut };
-            var duration = TimeSpan.FromMilliseconds(mode == IslandMode.Expanded ? 320 : 240);
+        try { Process.Start(new ProcessStartInfo(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) { UseShellExecute = true }); }
+        catch { }
+    }
 
-            var wAnim = new DoubleAnimation(targetWidth, duration) { EasingFunction = ease };
-            var hAnim = new DoubleAnimation(targetHeight, duration) { EasingFunction = ease };
+    private void BtnClearShelf_Click(object sender, RoutedEventArgs e) => ViewModel.ClearShelf();
 
-            IslandContainer.BeginAnimation(WidthProperty, wAnim);
-            IslandContainer.BeginAnimation(HeightProperty, hAnim);
-        }
-        else
-        {
-            IslandContainer.Width = targetWidth;
-            IslandContainer.Height = targetHeight;
-        }
+    // ==========================================
+    // CLIPBOARD
+    // ==========================================
+    private void ClipItem_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ClipboardItem item }) ViewModel.CopyClip(item);
+    }
 
-        IslandContainer.CornerRadius = targetRadius;
+    private void ClipPin_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ClipboardItem item }) ViewModel.TogglePinClip(item);
+    }
+
+    private void ClipRemove_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ClipboardItem item }) ViewModel.RemoveClip(item);
+    }
+
+    private void BtnCopySelectedClip_Click(object sender, RoutedEventArgs e)
+    {
+        if (ClipList.SelectedItem is ClipboardItem item) ViewModel.CopyClip(item);
+    }
+
+    private void BtnClearClip_Click(object sender, RoutedEventArgs e) => ViewModel.ClearClips();
+
+    // ==========================================
+    // LAUNCHER
+    // ==========================================
+    private async void BtnRefreshApps_Click(object sender, RoutedEventArgs e) => await ViewModel.RefreshLauncherAsync();
+
+    private void AppItem_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: LauncherApp app }) ViewModel.LaunchApp(app);
     }
 
     // ==========================================
-    // TAB SWITCHING
+    // NOTICES
     // ==========================================
-    private void TabMedia_Click(object sender, RoutedEventArgs e) => ShowTab(PanelMedia);
-    private void TabWidgets_Click(object sender, RoutedEventArgs e) => ShowTab(PanelWidgets);
-    private void TabControls_Click(object sender, RoutedEventArgs e) => ShowTab(PanelControls);
-    private void TabClipboard_Click(object sender, RoutedEventArgs e) => ShowTab(PanelClipboard);
-    private void TabShelf_Click(object sender, RoutedEventArgs e) => ShowTab(PanelShelf);
-    private void TabAgents_Click(object sender, RoutedEventArgs e) => ShowTab(PanelAgents);
-
-    private void ShowTab(UIElement activeTab)
+    private void Notice_Click(object sender, MouseButtonEventArgs e)
     {
-        PanelMedia.Visibility = Visibility.Collapsed;
-        PanelWidgets.Visibility = Visibility.Collapsed;
-        PanelControls.Visibility = Visibility.Collapsed;
-        PanelClipboard.Visibility = Visibility.Collapsed;
-        PanelShelf.Visibility = Visibility.Collapsed;
-        PanelAgents.Visibility = Visibility.Collapsed;
-
-        activeTab.Visibility = Visibility.Visible;
-    }
-
-    // ==========================================
-    // MEDIA ACTIONS
-    // ==========================================
-    private async void BtnPlayPause_Click(object sender, RoutedEventArgs e) => await ViewModel.MediaService.TogglePlayPauseAsync();
-    private async void BtnNext_Click(object sender, RoutedEventArgs e) => await ViewModel.MediaService.NextTrackAsync();
-    private async void BtnPrev_Click(object sender, RoutedEventArgs e) => await ViewModel.MediaService.PreviousTrackAsync();
-
-    private void SeekSlider_MouseDown(object sender, MouseButtonEventArgs e) { }
-    private async void SeekSlider_MouseUp(object sender, MouseButtonEventArgs e)
-    {
-        if (sender is Slider slider)
+        if (sender is not FrameworkElement { DataContext: NoticeItem item }) return;
+        try
         {
-            await ViewModel.MediaService.SeekAsync(slider.Value);
+            System.Windows.Clipboard.SetText(string.IsNullOrWhiteSpace(item.Detail) ? item.Title : item.Detail);
+            ViewModel.TriggerHud("📋", "Notice copied", item.Title, 100);
         }
+        catch { }
+    }
+
+    private void BtnClearNotices_Click(object sender, RoutedEventArgs e) => ViewModel.NoticeCenter.Clear();
+
+    private void BtnNoticesShortcut_Click(object sender, RoutedEventArgs e)
+    {
+        ViewModel.Mode = IslandMode.Expanded;
+        ViewModel.SelectedPanel = CardPanel.Notifications;
     }
 
     // ==========================================
-    // CONTROLS & WIDGETS ACTIONS
+    // REMINDERS
     // ==========================================
-    private void BtnToggleMute_Click(object sender, RoutedEventArgs e) => ViewModel.AudioService.ToggleMute();
+    private void BtnQuickReminder_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string tag } && int.TryParse(tag, out int minutes))
+            ViewModel.AddReminder(minutes);
+    }
+
+    private void NewReminder_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        ViewModel.AddReminder(30);
+        e.Handled = true;
+    }
+
+    private void ReminderSnooze_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ReminderItem item }) ViewModel.SnoozeReminder(item, 10);
+    }
+
+    private void ReminderDone_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ReminderItem item }) ViewModel.DismissReminder(item);
+    }
+
+    // ==========================================
+    // CONTROLS / CAPTURES
+    // ==========================================
     private void BtnToggleMic_Click(object sender, RoutedEventArgs e) => ViewModel.AudioService.ToggleMicMute();
 
-    private void BtnScreenshot_Click(object sender, RoutedEventArgs e)
+    private void BtnLock_Click(object sender, RoutedEventArgs e) => Win32Helper.LockWorkStation();
+
+    private void BtnToggleNightLight_Click(object sender, RoutedEventArgs e) => ViewModel.NightLightEnabled = !ViewModel.NightLightEnabled;
+
+    private void BtnSnip_Click(object sender, RoutedEventArgs e) => ScreenshotService.TriggerSnip();
+
+    private void BtnScreenshot_Click(object sender, RoutedEventArgs e) => CaptureScreenshot();
+
+    private void CaptureScreenshot()
     {
         string path = ScreenshotService.CaptureFullScreen();
-        if (!string.IsNullOrEmpty(path))
-        {
-            ViewModel.TriggerHud("📸", "Screenshot Saved & Copied", Path.GetFileName(path), 100);
-        }
+        if (string.IsNullOrEmpty(path)) return;
+
+        ViewModel.RefreshCaptures();
+        ViewModel.TriggerHud("📸", "Screenshot saved", Path.GetFileName(path), 100, notify: true, kind: "Screenshot");
     }
 
-    private void BtnSettings_Click(object sender, RoutedEventArgs e)
+    private void BtnCaptures_Click(object sender, RoutedEventArgs e)
     {
-        OpenSettings();
+        var latest = ViewModel.Captures.FirstOrDefault();
+        if (latest != null)
+        {
+            try { Process.Start(new ProcessStartInfo(latest.FilePath) { UseShellExecute = true }); return; }
+            catch { }
+        }
+
+        ViewModel.CaptureGallery.OpenFolder();
     }
+
+    private void BtnOpenCaptureFolder_Click(object sender, RoutedEventArgs e) => ViewModel.CaptureGallery.OpenFolder();
+
+    // ==========================================
+    // LINKS / SETTINGS
+    // ==========================================
+    private void BtnSettings_Click(object sender, RoutedEventArgs e) => OpenSettings();
 
     private void OpenSettings()
     {
-        var win = new SettingsWindow(ViewModel.SettingsService, ViewModel.DeckServer);
-        win.SettingsApplied += (s, appSettings) =>
+        var existing = Application.Current.Windows.OfType<SettingsWindow>().FirstOrDefault();
+        if (existing != null)
         {
-            ViewModel.ApplySettings(appSettings);
-            ViewModel.TriggerHud("⚙️", "Settings Applied", "Preferences updated", 100);
+            existing.Activate();
+            return;
+        }
+
+        var window = new SettingsWindow(ViewModel.SettingsService, ViewModel.DeckServer, ViewModel.LiveWallpaper);
+        window.SettingsApplied += (_, settings) =>
+        {
+            ViewModel.ApplySettings(settings);
+            ApplyLook();
+            ApplyModeLayout(ViewModel.Mode, animate: false);
+            RegisterHotkeysIfNeeded(settings);
+            ViewModel.TriggerHud("⚙", "Settings applied", "Preferences updated", 100, notify: true, kind: "Settings");
         };
-        win.Show();
-        win.Activate();
+        window.Show();
+        window.Activate();
     }
+
+    private void RegisterHotkeysIfNeeded(AppSettings settings)
+    {
+        if (_hwnd == IntPtr.Zero) return;
+
+        if (settings.GlobalHotkeyEnabled && !_hotkeysRegistered) RegisterHotkeys();
+        else if (!settings.GlobalHotkeyEnabled && _hotkeysRegistered)
+        {
+            Win32Helper.UnregisterHotKey(_hwnd, HotkeyToggle);
+            Win32Helper.UnregisterHotKey(_hwnd, HotkeySnip);
+            _hotkeysRegistered = false;
+        }
+    }
+
+    private void BtnOpenDeck_Click(object sender, RoutedEventArgs e) => OpenMobileDeck();
 
     private void OpenMobileDeck()
     {
         try
         {
-            var url = ViewModel.DeckServer?.ServerUrl ?? "http://127.0.0.1:47823/";
-            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(ViewModel.DeckServerUrl) { UseShellExecute = true });
         }
         catch { }
     }
 
-    private void BtnPomodoro_Click(object sender, RoutedEventArgs e) => ViewModel.TogglePomodoro();
-    private void BtnResetPomodoro_Click(object sender, RoutedEventArgs e) => ViewModel.ResetPomodoro();
+    private void BtnCopyWebhook_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            System.Windows.Clipboard.SetText(ViewModel.WebhookUrl);
+            ViewModel.TriggerHud("🤖", "Endpoint copied", "Paste it into your agent hooks", 100, notify: true, kind: "Agent");
+        }
+        catch { }
+    }
 
     // ==========================================
-    // CLIPBOARD ACTIONS
+    // MEDIA / FOCUS / TABS / WEB / CHAT / CALL / DECK
     // ==========================================
-    private void ClipItem_Click(object sender, MouseButtonEventArgs e)
+    private void BtnToggleAmbient_Click(object sender, RoutedEventArgs e) => ViewModel.ToggleAlbumAmbientGlow();
+    private void BtnFocusMinus_Click(object sender, RoutedEventArgs e) => ViewModel.StepFocusMinutes(-5);
+    private void BtnFocusPlus_Click(object sender, RoutedEventArgs e) => ViewModel.StepFocusMinutes(5);
+
+    private void TabBar_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (sender is FrameworkElement elem && elem.DataContext is ClipboardItem item)
+        if (ViewModel.Mode != IslandMode.Expanded) return;
+        ViewModel.CycleTab(e.Delta < 0 ? 1 : -1);
+        e.Handled = true;
+    }
+
+    private void Window_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (ViewModel.Mode != IslandMode.Expanded) return;
+
+        // Keep native scrolling inside scrollable lists and vertical sliders.
+        if (e.OriginalSource is DependencyObject source)
         {
-            ViewModel.ClipboardService.CopyItem(item);
-            ViewModel.TriggerHud("📋", "Re-copied to Clipboard", item.PreviewText, 100);
+            DependencyObject? node = source;
+            while (node != null)
+            {
+                if (node is ListBox or TextBox or VerticalSliderTile or Slider)
+                    return;
+                node = node is Visual or System.Windows.Media.Media3D.Visual3D
+                    ? VisualTreeHelper.GetParent(node)
+                    : (node is FrameworkContentElement fce ? fce.Parent : null);
+            }
+        }
+
+        if (ViewModel.SelectedPanel == CardPanel.Media)
+        {
+            ViewModel.Volume = Math.Clamp(ViewModel.Volume + (e.Delta > 0 ? 4 : -4), 0, 100);
+        }
+        else
+        {
+            ViewModel.CycleTab(e.Delta < 0 ? 1 : -1);
+        }
+        e.Handled = true;
+    }
+
+    private void WebUrl_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        OpenWebUrl(ViewModel.WebUrl);
+        e.Handled = true;
+    }
+
+    private void BtnOpenWeb_Click(object sender, RoutedEventArgs e) => OpenWebUrl(ViewModel.WebUrl);
+
+    private void SiteChip_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string url })
+        {
+            ViewModel.WebUrl = url;
+            OpenWebUrl(url);
         }
     }
 
-    private void BtnClearClip_Click(object sender, RoutedEventArgs e) => ViewModel.ClipboardService.Clear();
+    private static void OpenWebUrl(string? raw)
+    {
+        var url = (raw ?? string.Empty).Trim();
+        if (url.Length == 0) return;
+        if (!url.Contains("://", StringComparison.Ordinal))
+            url = "https://" + url;
+
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            return;
+
+        try { Process.Start(new ProcessStartInfo(uri.ToString()) { UseShellExecute = true }); }
+        catch { }
+    }
+
+    private void ChatChannel_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        ViewModel.ToggleChat();
+        e.Handled = true;
+    }
+
+    private void BtnToggleChat_Click(object sender, RoutedEventArgs e) => ViewModel.ToggleChat();
+    private void BtnToggleCall_Click(object sender, RoutedEventArgs e) => ViewModel.ToggleCall();
+    private void BtnResetCall_Click(object sender, RoutedEventArgs e) => ViewModel.ResetCall();
+    private void BtnToggleDeck_Click(object sender, RoutedEventArgs e) => ViewModel.ToggleDeck();
 
     // ==========================================
-    // DRAG & DROP SHELF
+    // DRAG & DROP
     // ==========================================
     private void Window_DragOver(object sender, DragEventArgs e)
     {
@@ -435,53 +1086,42 @@ public partial class MainWindow : Window
 
     private void Window_Drop(object sender, DragEventArgs e)
     {
-        if (e.Data.GetDataPresent(DataFormats.FileDrop))
+        if (e.Data.GetDataPresent(DataFormats.FileDrop) && e.Data.GetData(DataFormats.FileDrop) is string[] files)
         {
-            string[]? files = (string[]?)e.Data.GetData(DataFormats.FileDrop);
-            if (files != null)
-            {
-                foreach (var file in files)
-                {
-                    ViewModel.AddShelfFile(file);
-                }
-                ShowTab(PanelShelf);
-            }
+            ViewModel.AddShelfFiles(files);
         }
     }
 
-    private void ShelfItem_Click(object sender, MouseButtonEventArgs e)
+    internal void PrepareVerificationFrame(IslandMode mode, CardPanel panel)
     {
-        if (sender is FrameworkElement elem && elem.DataContext is ShelfItem item && File.Exists(item.FilePath))
-        {
-            try
-            {
-                Process.Start(new ProcessStartInfo(item.FilePath) { UseShellExecute = true });
-            }
-            catch { }
-        }
-    }
-
-    private void BtnClearShelf_Click(object sender, RoutedEventArgs e)
-    {
-        ViewModel.ShelfFiles.Clear();
-        ViewModel.TriggerHud("📁", "Shelf Cleared", "All temporary items removed", 100);
+        ViewModel.SelectedPanel = panel;
+        ViewModel.Mode = mode;
+        ApplyLook();
+        ApplyModeLayout(mode, animate: false);
+        IslandContainer.UpdateLayout();
+        UpdateLayout();
     }
 
     protected override void OnClosed(EventArgs e)
     {
         _cursorTracker.Stop();
+        _hoverTimer.Stop();
+        _glassTimer.Stop();
+        _glassSurface.SetCaptureExclusion(_hwnd, false);
+        _glassSurface.Dispose();
         _trayService?.Dispose();
+
         if (_hwnd != IntPtr.Zero)
         {
-            Win32Helper.UnregisterHotKey(_hwnd, HOTKEY_ID);
+            if (_hotkeysRegistered)
+            {
+                Win32Helper.UnregisterHotKey(_hwnd, HotkeyToggle);
+                Win32Helper.UnregisterHotKey(_hwnd, HotkeySnip);
+            }
             Win32Helper.RemoveClipboardFormatListener(_hwnd);
         }
-        ViewModel.AudioService.Dispose();
-        ViewModel.SystemMonitor.Stop();
-        ViewModel.AgentMonitor.Stop();
-        ViewModel.DeckServer.Dispose();
-        ViewModel.OcclusionService.Dispose();
-        ViewModel.WeatherService.Dispose();
+
+        ViewModel.Shutdown();
         base.OnClosed(e);
     }
 }

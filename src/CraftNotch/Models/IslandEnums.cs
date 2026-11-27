@@ -1,4 +1,4 @@
-﻿namespace CraftNotch.Models;
+namespace CraftNotch.Models;
 
 public enum IslandMode
 {
@@ -7,6 +7,7 @@ public enum IslandMode
     Expanded,
     Slim,
     Hud,
+    Overlay,
     Hidden
 }
 
@@ -16,23 +17,41 @@ public enum IslandShape
     Notch
 }
 
-public enum IslandPosition
+public enum IslandEdge
 {
     Top,
-    Bottom,
-    Center,
-    Left,
-    Right
+    Bottom
 }
 
+public enum IslandPosition
+{
+    Center,
+    Left,
+    Right,
+    // Legacy aliases kept for deserializing older settings files.
+    Top,
+    Bottom
+}
+
+/// <summary>
+/// Same members and tab order as NotchPixel's CardPanel.
+/// </summary>
 public enum CardPanel
 {
     Media,
-    Widgets,
-    Controls,
-    Clipboard,
     Shelf,
-    Agents
+    Clipboard,
+    Widgets,
+    Call,
+    Tiles,
+    Phone,
+    Controls,
+    Launcher,
+    Notifications,
+    Web,
+    Chat,
+    Agents,
+    Deck
 }
 
 public enum HudKind
@@ -44,15 +63,21 @@ public enum HudKind
     MicMuted,
     MicLive,
     Copied,
-    LockKey
+    LockKey,
+    TimerDone,
+    Notification,
+    Welcome
 }
 
 public enum IdleFaceKind
 {
     Time,
     Date,
+    Weather,
+    TimeWeather,
     Battery,
     SystemStats,
+    Countdown,
     Pet,
     Clean
 }
@@ -61,7 +86,7 @@ public enum PetKind
 {
     Cat,
     Dog,
-    Fox
+    Bunny
 }
 
 public enum PetAction
@@ -70,4 +95,49 @@ public enum PetAction
     Walk,
     Look,
     Sleep
+}
+
+public enum IslandLook
+{
+    Black,
+    PureBlack,
+    Graphite,
+    Glass,
+    Acrylic,
+    Rose,
+    Lavender,
+    Peach,
+    Sakura,
+    CandyGlass
+}
+
+public enum MotionSpeed
+{
+    Smooth,
+    Quick
+}
+
+public enum ClipFilter
+{
+    All,
+    Text,
+    Links,
+    Pinned
+}
+
+public enum ClipKind
+{
+    Text,
+    Link,
+    Color,
+    Path,
+    Code
+}
+
+public enum ReminderRepeat
+{
+    Once,
+    Daily,
+    Weekdays,
+    Weekly
 }

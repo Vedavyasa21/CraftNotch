@@ -1,549 +1,1266 @@
-﻿<Window x:Class="CraftNotch.MainWindow"
+<Window x:Class="CraftNotch.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:CraftNotch"
         xmlns:controls="clr-namespace:CraftNotch.Controls"
-        xmlns:models="clr-namespace:CraftNotch.Models"
         mc:Ignorable="d"
         Title="CraftNotch"
-        Width="500" Height="360"
+        Width="456" Height="280"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
         Topmost="True"
         ShowInTaskbar="False"
         WindowStartupLocation="Manual"
+        ResizeMode="NoResize"
         AllowDrop="True"
         DragOver="Window_DragOver"
-        Drop="Window_Drop">
+        Drop="Window_Drop"
+        PreviewMouseWheel="Window_PreviewMouseWheel"
+        SnapsToDevicePixels="True"
+        UseLayoutRounding="True">
 
-    <Window.Resources>
-        <!-- Glass styling & colors -->
-        <Color x:Key="IslandBgColor">#E60C0D12</Color>
-        <Color x:Key="IslandBorderColor">#2AFFFFFF</Color>
-        <Color x:Key="AccentMint">#34D399</Color>
-        <Color x:Key="AccentBlue">#60A5FA</Color>
-        <Color x:Key="AccentPurple">#A78BFA</Color>
-        <Color x:Key="TextPrimary">#F9FAFB</Color>
-        <Color x:Key="TextSecondary">#9CA3AF</Color>
-
-        <!-- Converters and Styles -->
-        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
-
-        <Style x:Key="TabButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#9CA3AF"/>
-            <Setter Property="FontSize" Value="11"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Padding" Value="10,5"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="border" Background="{TemplateBinding Background}" CornerRadius="12" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Foreground" Value="#F3F4F6"/>
-                                <Setter TargetName="border" Property="Background" Value="#1AFFFFFF"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="IconActionButton" TargetType="Button">
-            <Setter Property="Background" Value="#15FFFFFF"/>
-            <Setter Property="Foreground" Value="#F3F4F6"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Width" Value="34"/>
-            <Setter Property="Height" Value="34"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="border" Background="{TemplateBinding Background}" CornerRadius="17">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="#2AFFFFFF"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="#40FFFFFF"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Custom Slider -->
-        <Style x:Key="ModernSlider" TargetType="Slider">
-            <Setter Property="Stylus.IsPressAndHoldEnabled" Value="false"/>
-            <Setter Property="Background" Value="#22FFFFFF"/>
-            <Setter Property="Foreground" Value="#34D399"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Slider">
-                        <Grid VerticalAlignment="Center">
-                            <Track x:Name="PART_Track">
-                                <Track.DecreaseRepeatButton>
-                                    <RepeatButton Command="{x:Static Slider.DecreaseLarge}">
-                                        <RepeatButton.Template>
-                                            <ControlTemplate>
-                                                <Border Background="#34D399" Height="4" CornerRadius="2"/>
-                                            </ControlTemplate>
-                                        </RepeatButton.Template>
-                                    </RepeatButton>
-                                </Track.DecreaseRepeatButton>
-                                <Track.Thumb>
-                                    <Thumb>
-                                        <Thumb.Template>
-                                            <ControlTemplate>
-                                                <Ellipse Width="12" Height="12" Fill="#FFFFFF">
-                                                    <Ellipse.Effect>
-                                                        <DropShadowEffect BlurRadius="4" ShadowDepth="1" Opacity="0.3"/>
-                                                    </Ellipse.Effect>
-                                                </Ellipse>
-                                            </ControlTemplate>
-                                        </Thumb.Template>
-                                    </Thumb>
-                                </Track.Thumb>
-                                <Track.IncreaseRepeatButton>
-                                    <RepeatButton Command="{x:Static Slider.IncreaseLarge}">
-                                        <RepeatButton.Template>
-                                            <ControlTemplate>
-                                                <Border Background="#25FFFFFF" Height="4" CornerRadius="2"/>
-                                            </ControlTemplate>
-                                        </RepeatButton.Template>
-                                    </RepeatButton>
-                                </Track.IncreaseRepeatButton>
-                            </Track>
-                        </Grid>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </Window.Resources>
-
-    <!-- Root Container -->
-    <Grid HorizontalAlignment="Center" VerticalAlignment="Top">
-
-        <!-- Interactive Island Border Card -->
-        <Border x:Name="IslandContainer"
+    <Grid>
+        <!-- Interactive island card -->
+        <controls:IslandChrome x:Name="IslandContainer"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Top"
-                Margin="0,0,0,0"
-                Background="#EE0A0A0F"
-                BorderBrush="#25FFFFFF"
-                BorderThickness="1"
-                ClipToBounds="True">
-
-            <!-- Deep Liquid Glass Glow & Drop Shadow -->
-            <Border.Effect>
-                <DropShadowEffect BlurRadius="22" Direction="270" ShadowDepth="4" Color="#000000" Opacity="0.65"/>
-            </Border.Effect>
+                Margin="0,6,0,0"
+                Fill="Black"
+                Stroke="#26FFFFFF"
+                StrokeThickness="1"
+                Flare="8">
+            <controls:IslandChrome.Effect>
+                <DropShadowEffect BlurRadius="16" Direction="270" ShadowDepth="2" Color="#000000" Opacity="0.85" RenderingBias="Quality"/>
+            </controls:IslandChrome.Effect>
 
             <Grid>
-                <!-- Subtle Top Bezel Highlight Reflection -->
-                <Border VerticalAlignment="Top" Height="1" Background="#35FFFFFF" Opacity="0.8"/>
-
-                <!-- ============================================== -->
-                <!-- 1. IDLE MODE PILL CONTENT                     -->
-                <!-- ============================================== -->
-                <Grid x:Name="IdleContentGrid" Height="36" Visibility="Visible" Margin="12,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-
-                    <!-- Left: Time / Weather -->
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Grid.Column="0">
-                        <TextBlock Text="{Binding CurrentTime}" 
-                                   Foreground="#F9FAFB" 
-                                   FontWeight="SemiBold" 
-                                   FontSize="12" 
-                                   VerticalAlignment="Center"/>
-                        <TextBlock Text="{Binding Weather.Icon}" FontSize="11" Margin="6,0,2,0" VerticalAlignment="Center"/>
-                        <TextBlock Text="{Binding Weather.Temperature}" Foreground="#34D399" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                    </StackPanel>
-
-                    <!-- Center: Desktop Pet or Agent status pill -->
-                    <StackPanel Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" Orientation="Horizontal">
-                        <controls:VirtualPetControl Kind="Cat" VerticalAlignment="Center" Margin="6,0"/>
-                        <Ellipse Width="6" Height="6" Fill="{Binding Agent.StateColor, FallbackValue='#10B981'}" Margin="4,0,0,0" ToolTip="{Binding Agent.StateBadge}"/>
-                    </StackPanel>
-
-                    <!-- Right: Battery & Perf -->
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Grid.Column="2">
-                        <TextBlock Text="{Binding Battery, StringFormat='{}{0}%'}" 
-                                   Foreground="#9CA3AF" 
-                                   FontSize="11" 
-                                   FontWeight="Medium" 
-                                   Margin="0,0,4,0"/>
-                        <TextBlock Text="⚡" 
-                                   Visibility="{Binding IsCharging, Converter={StaticResource BoolToVis}}" 
-                                   Foreground="#FBBF24" 
-                                   FontSize="10" 
-                                   Margin="0,0,2,0"/>
-                        <TextBlock Text="🔋" Foreground="#9CA3AF" FontSize="11"/>
-                    </StackPanel>
-                </Grid>
-
-                <!-- ============================================== -->
-                <!-- 2. COMPACT MODE PILL (NOW PLAYING)            -->
-                <!-- ============================================== -->
-                <Grid x:Name="CompactContentGrid" Height="36" Visibility="Collapsed" Margin="10,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-
-                    <!-- Left: Album Art thumbnail -->
-                    <Border Grid.Column="0" Width="22" Height="22" CornerRadius="11" Background="#22FFFFFF" ClipToBounds="True" VerticalAlignment="Center" Margin="0,0,8,0">
-                        <Image Source="{Binding Media.Thumbnail}" Stretch="UniformToFill"/>
+                <!-- Live liquid-glass backdrop layer -->
+                <Grid x:Name="GlassLayer" Visibility="Collapsed" IsHitTestVisible="False">
+                    <Image x:Name="GlassImage" Stretch="Fill">
+                        <Image.Effect>
+                            <BlurEffect Radius="18" RenderingBias="Performance"/>
+                        </Image.Effect>
+                    </Image>
+                    <Border x:Name="GlassTint" Background="#5A06080D"/>
+                    <!-- Liquid glass specular sheen -->
+                    <Border>
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0.8,1">
+                                <GradientStop Color="#26FFFFFF" Offset="0"/>
+                                <GradientStop Color="#06FFFFFF" Offset="0.45"/>
+                                <GradientStop Color="#14FFFFFF" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Border.Background>
                     </Border>
-
-                    <!-- Center: Title -->
-                    <TextBlock Grid.Column="1" 
-                               Text="{Binding Media.Title}" 
-                               Foreground="#F9FAFB" 
-                               FontSize="11.5" 
-                               FontWeight="SemiBold" 
-                               VerticalAlignment="Center" 
-                               TextTrimming="CharacterEllipsis"
-                               Margin="0,0,8,0"/>
-
-                    <!-- Right: Equalizer Waveform -->
-                    <controls:WaveformVisualizer Grid.Column="2" 
-                                                IsPlaying="{Binding Media.IsPlaying}" 
-                                                VerticalAlignment="Center"/>
                 </Grid>
 
-                <!-- ============================================== -->
-                <!-- 3. HUD TOAST PILL (VOLUME / BRIGHTNESS / CAPS)-->
-                <!-- ============================================== -->
-                <Grid x:Name="HudContentGrid" Height="38" Visibility="Collapsed" Margin="14,0">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
+                <!-- Ambient album-art glow on the Media panel -->
+                <Border x:Name="AmbientGlowLayer" IsHitTestVisible="False"
+                        Background="{Binding Media.AmbientBrush}"
+                        Opacity="0.9" Visibility="Collapsed"/>
 
-                    <Grid Grid.Row="0" VerticalAlignment="Center">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
+                <!-- Subtle top rim highlight -->
+                <Border VerticalAlignment="Top" Height="1" Background="#2EFFFFFF" IsHitTestVisible="False"/>
 
-                        <TextBlock Grid.Column="0" Text="{Binding HudIcon}" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <TextBlock Grid.Column="1" Text="{Binding HudTitle}" Foreground="#F9FAFB" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Grid.Column="2" Text="{Binding HudValue}" Foreground="#9CA3AF" FontSize="11" FontWeight="Medium" VerticalAlignment="Center"/>
-                    </Grid>
+                <!-- ============================================================
+                     IDLE (32 DIP tall)
+                     ============================================================ -->
+                <Grid Height="32" Margin="14,0" Visibility="{Binding Mode, Converter={StaticResource EnumMatch}, ConverterParameter=Idle}">
+                    <TextBlock Text="{Binding CurrentTime}" FontSize="12" FontWeight="SemiBold"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Visibility="{Binding IdleFace, Converter={StaticResource EnumMatch}, ConverterParameter=Time}"/>
 
-                    <ProgressBar Grid.Row="1" 
-                                 Value="{Binding HudProgress}" 
-                                 Maximum="100" 
-                                 Height="2.5" 
-                                 Foreground="#34D399" 
-                                 Background="#25FFFFFF" 
-                                 BorderThickness="0" 
-                                 Margin="0,0,0,4"/>
-                </Grid>
+                    <TextBlock Text="{Binding CurrentDate}" FontSize="11" FontWeight="SemiBold"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Visibility="{Binding IdleFace, Converter={StaticResource EnumMatch}, ConverterParameter=Date}"/>
 
-                <!-- ============================================== -->
-                <!-- 4. EXPANDED FULL CARD MODE                     -->
-                <!-- ============================================== -->
-                <Grid x:Name="ExpandedContentGrid" Visibility="Collapsed" Margin="14,12,14,14">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                Visibility="{Binding ShowIdleWeatherOnly, Converter={StaticResource BoolToVis}}">
+                        <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoCloudSun}" Width="14" Height="14" Margin="0,0,5,0"/>
+                        <TextBlock Text="{Binding Weather.Temperature}" FontSize="11.5" FontWeight="SemiBold"/>
+                    </StackPanel>
 
-                    <!-- Top Navigation Tabs -->
-                    <Border Grid.Row="0" Background="#15FFFFFF" CornerRadius="14" Padding="3" Margin="0,0,0,12">
-                        <UniformGrid Rows="1">
-                            <Button Content="Music" Style="{StaticResource TabButtonStyle}" Click="TabMedia_Click"/>
-                            <Button Content="Widgets" Style="{StaticResource TabButtonStyle}" Click="TabWidgets_Click"/>
-                            <Button Content="Controls" Style="{StaticResource TabButtonStyle}" Click="TabControls_Click"/>
-                            <Button Content="Clips" Style="{StaticResource TabButtonStyle}" Click="TabClipboard_Click"/>
-                            <Button Content="Shelf" Style="{StaticResource TabButtonStyle}" Click="TabShelf_Click"/>
-                            <Button Content="Agents" Style="{StaticResource TabButtonStyle}" Click="TabAgents_Click"/>
-                        </UniformGrid>
-                    </Border>
-
-                    <!-- TAB 1: MEDIA PANEL -->
-                    <Grid x:Name="PanelMedia" Grid.Row="1" Visibility="Visible">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="90"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-
-                        <!-- Album Art -->
-                        <Border Grid.Column="0" Width="82" Height="82" CornerRadius="14" Background="#1AFFFFFF" ClipToBounds="True" HorizontalAlignment="Left" VerticalAlignment="Center">
-                            <Grid>
-                                <TextBlock Text="🎵" FontSize="32" Foreground="#4B5563" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                <Image Source="{Binding Media.Thumbnail}" Stretch="UniformToFill"/>
-                            </Grid>
-                        </Border>
-
-                        <!-- Media Info & Controls -->
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0,0,0">
-                            <TextBlock Text="{Binding Media.Title}" Foreground="#F9FAFB" FontSize="14" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock Text="{Binding Media.Artist}" Foreground="#9CA3AF" FontSize="12" Margin="0,2,0,8" TextTrimming="CharacterEllipsis"/>
-
-                            <!-- Seek bar & Times -->
-                            <Slider Style="{StaticResource ModernSlider}" 
-                                    Value="{Binding Media.ProgressPercentage, Mode=OneWay}" 
-                                    Maximum="100" 
-                                    Height="16" 
-                                    PreviewMouseDown="SeekSlider_MouseDown"
-                                    PreviewMouseUp="SeekSlider_MouseUp"/>
-
-                            <Grid Margin="0,2,0,8">
-                                <TextBlock Text="{Binding Media.FormattedPosition}" Foreground="#6B7280" FontSize="10" HorizontalAlignment="Left"/>
-                                <TextBlock Text="{Binding Media.FormattedDuration}" Foreground="#6B7280" FontSize="10" HorizontalAlignment="Right"/>
-                            </Grid>
-
-                            <!-- Playback Control Buttons -->
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                <Button Content="⏮" Style="{StaticResource IconActionButton}" Click="BtnPrev_Click" Margin="0,0,10,0"/>
-                                <Button Content="{Binding Media.IsPlaying, ConverterParameter='⏸:▶', Converter={x:Static local:PlayPauseConverter.Instance}}" 
-                                        Style="{StaticResource IconActionButton}" 
-                                        Width="40" Height="40" 
-                                        Background="#34D399" 
-                                        Foreground="#0A0A0F"
-                                        FontSize="16"
-                                        Click="BtnPlayPause_Click" 
-                                        Margin="0,0,10,0"/>
-                                <Button Content="⏭" Style="{StaticResource IconActionButton}" Click="BtnNext_Click"/>
-                            </StackPanel>
+                    <Grid Visibility="{Binding IdleFace, Converter={StaticResource EnumMatch}, ConverterParameter=TimeWeather}">
+                        <TextBlock Text="{Binding CurrentTime}" FontSize="11.5" FontWeight="SemiBold" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoCloudSun}" Width="13" Height="13" Margin="0,0,4,0"/>
+                            <TextBlock Text="{Binding Weather.Temperature}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextDimBrush}"/>
                         </StackPanel>
                     </Grid>
 
-                    <!-- TAB 2: WIDGETS PANEL -->
-                    <Grid x:Name="PanelWidgets" Grid.Row="1" Visibility="Collapsed">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                Visibility="{Binding ShowIdleBattery, Converter={StaticResource BoolToVis}}">
+                        <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoBattery}" Width="15" Height="15"
+                              Stroke="{Binding IsCharging, Converter={StaticResource BoolToBrush}, ConverterParameter='#3BE3A6:#F6F8FB'}" Margin="0,0,5,0"/>
+                        <TextBlock Text="{Binding Battery, StringFormat={}{0}%}" FontSize="11.5" FontWeight="SemiBold"/>
+                    </StackPanel>
 
-                        <!-- Left Column: Clock, Weather & System Performance -->
-                        <Border Grid.Column="0" Background="#12FFFFFF" CornerRadius="16" Padding="12" Margin="0,0,6,0">
-                            <StackPanel>
-                                <Grid Margin="0,0,0,2">
-                                    <TextBlock Text="{Binding CurrentTime}" Foreground="#F9FAFB" FontSize="24" FontWeight="Bold"/>
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Weather.Icon}" FontSize="15" Margin="0,0,4,0"/>
-                                        <TextBlock Text="{Binding Weather.Temperature}" Foreground="#34D399" FontSize="14" FontWeight="Bold"/>
-                                    </StackPanel>
-                                </Grid>
-                                <Grid Margin="0,0,0,8">
-                                    <TextBlock Text="{Binding CurrentDate}" Foreground="#9CA3AF" FontSize="11"/>
-                                    <TextBlock Text="{Binding Weather.Condition}" Foreground="#9CA3AF" FontSize="11" HorizontalAlignment="Right"/>
-                                </Grid>
-
-                                <TextBlock Text="System Performance" Foreground="#6B7280" FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                                <Grid Margin="0,0,0,4">
-                                    <TextBlock Text="CPU" Foreground="#D1D5DB" FontSize="11"/>
-                                    <TextBlock Text="{Binding Cpu, StringFormat='{}{0}%'}" Foreground="#60A5FA" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right"/>
-                                </Grid>
-                                <ProgressBar Value="{Binding Cpu}" Maximum="100" Height="4" Foreground="#60A5FA" Background="#20FFFFFF" BorderThickness="0" Margin="0,0,0,8"/>
-
-                                <Grid Margin="0,0,0,4">
-                                    <TextBlock Text="RAM" Foreground="#D1D5DB" FontSize="11"/>
-                                    <TextBlock Text="{Binding Ram, StringFormat='{}{0}%'}" Foreground="#A78BFA" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right"/>
-                                </Grid>
-                                <ProgressBar Value="{Binding Ram}" Maximum="100" Height="4" Foreground="#A78BFA" Background="#20FFFFFF" BorderThickness="0"/>
-
-                                <Grid Margin="0,6,0,0">
-                                    <TextBlock Text="Ping" Foreground="#D1D5DB" FontSize="11"/>
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                        <TextBlock Text="{Binding PingMs, StringFormat='{}{0}ms'}" Foreground="#34D399" FontSize="11" FontWeight="SemiBold" Margin="0,0,4,0"/>
-                                        <TextBlock Text="{Binding PingStatus}" Foreground="#9CA3AF" FontSize="10" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </Grid>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Right Column: Focus / Pomodoro Timer -->
-                        <Border Grid.Column="1" Background="#12FFFFFF" CornerRadius="16" Padding="12" Margin="6,0,0,0">
-                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <TextBlock Text="Focus Session" Foreground="#9CA3AF" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-                                <TextBlock Text="{Binding FormattedTimer}" Foreground="#F9FAFB" FontSize="26" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,4,0,10"/>
-
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                    <Button Content="{Binding IsTimerRunning, ConverterParameter='Pause:Start', Converter={x:Static local:PlayPauseConverter.Instance}}" 
-                                            Style="{StaticResource TabButtonStyle}" 
-                                            Background="#25FFFFFF" 
-                                            Foreground="#34D399" 
-                                            Click="BtnPomodoro_Click" 
-                                            Margin="0,0,6,0"/>
-                                    <Button Content="Reset" 
-                                            Style="{StaticResource TabButtonStyle}" 
-                                            Background="#15FFFFFF" 
-                                            Click="BtnResetPomodoro_Click"/>
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
+                    <Grid Visibility="{Binding ShowIdleStats, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <TextBlock Text="CPU " FontSize="9.5" FontWeight="SemiBold" Foreground="{StaticResource TextFaintBrush}"/>
+                            <TextBlock Text="{Binding Cpu, StringFormat={}{0}%}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <TextBlock Text="RAM " FontSize="9.5" FontWeight="SemiBold" Foreground="{StaticResource TextFaintBrush}"/>
+                            <TextBlock Text="{Binding Ram, StringFormat={}{0}%}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource BlueBrush}"/>
+                        </StackPanel>
                     </Grid>
 
-                    <!-- TAB 3: QUICK CONTROLS PANEL -->
-                    <Grid x:Name="PanelControls" Grid.Row="1" Visibility="Collapsed">
-                        <StackPanel VerticalAlignment="Center">
-                            <!-- Volume slider -->
-                            <Grid Margin="0,0,0,10">
+                    <TextBlock Text="{Binding CountdownText}" FontSize="10.5" FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Visibility="{Binding ShowIdleCountdown, Converter={StaticResource BoolToVis}}"/>
+
+                    <controls:VirtualPetControl Kind="{Binding PetKind}" Width="136" Height="22" Roam="True"
+                                                HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,3"
+                                                Visibility="{Binding ShowIdlePet, Converter={StaticResource BoolToVis}}"/>
+                </Grid>
+
+                <!-- ============================================================
+                     COMPACT (NOW PLAYING, 36 DIP tall)
+                     ============================================================ -->
+                <Grid Height="36" Margin="12,0" Visibility="{Binding Mode, Converter={StaticResource EnumMatch}, ConverterParameter=Compact}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Border Width="24" Height="24" CornerRadius="7" Background="#1AFFFFFF" ClipToBounds="True" VerticalAlignment="Center" Margin="0,0,8,0">
+                        <Grid>
+                            <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoPlay}" Width="10" Height="10" Opacity="0.35"/>
+                            <Image Source="{Binding Media.Thumbnail}" Stretch="UniformToFill"/>
+                        </Grid>
+                    </Border>
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
+                        <TextBlock Text="{Binding Media.Title}" FontSize="10.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Media.Artist}" FontSize="9" Foreground="{StaticResource TextDimBrush}" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+
+                    <controls:WaveformVisualizer Grid.Column="2" VerticalAlignment="Center"
+                                                 IsPlaying="{Binding Media.IsPlaying}"
+                                                 Peak="{Binding AudioPeak}"
+                                                 Visibility="{Binding IsWaveformEnabled, Converter={StaticResource BoolToVis}}"/>
+                </Grid>
+
+                <!-- ============================================================
+                     HUD (Matches picture-7 & picture-8)
+                     ============================================================ -->
+                <Grid Margin="16,0" Visibility="{Binding Mode, Converter={StaticResource EnumMatch}, ConverterParameter=Hud}">
+                    <!-- Volume / Brightness bar HUD (picture-8) -->
+                    <Grid VerticalAlignment="Center" Visibility="{Binding HudShowBar, Converter={StaticResource BoolToVis}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <!-- Dedicated Brightness / Volume icons -->
+                        <Path Style="{StaticResource VectorIcon}" Width="15" Height="15" Margin="0,0,12,0" Stroke="White"
+                              Data="{StaticResource GeoSun}"
+                              Visibility="{Binding HudKindName, Converter={StaticResource EnumMatch}, ConverterParameter=Brightness}"/>
+                        <Path Style="{StaticResource VectorIcon}" Width="15" Height="15" Margin="0,0,12,0" Stroke="White"
+                              Data="{StaticResource GeoVolume}"
+                              Visibility="{Binding HudKindName, Converter={StaticResource EnumMatch}, ConverterParameter=Volume}"/>
+                        <ProgressBar Grid.Column="1" Value="{Binding HudProgress}" Maximum="100" Height="6"
+                                     Background="#2EFFFFFF" Foreground="#F6F8FB"/>
+                    </Grid>
+
+                    <!-- Text / Status HUD (Mic on/off, Lock, Copied, Notices) -->
+                    <Grid VerticalAlignment="Center" Visibility="{Binding HudShowBar, Converter={StaticResource BoolToVisInv}}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path Style="{StaticResource VectorIcon}" Width="15" Height="15" Margin="0,0,9,0"
+                                  Data="{StaticResource GeoMic}" Stroke="#3BE3A6"
+                                  Visibility="{Binding HudKindName, Converter={StaticResource EnumMatch}, ConverterParameter=MicOn}"/>
+                            <Path Style="{StaticResource VectorIcon}" Width="15" Height="15" Margin="0,0,9,0"
+                                  Data="{StaticResource GeoMicOff}" Stroke="#FF8A8A"
+                                  Visibility="{Binding HudKindName, Converter={StaticResource EnumMatch}, ConverterParameter=MicOff}"/>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{Binding HudTitle}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding HudValue}" FontSize="10" Foreground="{StaticResource TextDimBrush}"
+                                           TextTrimming="CharacterEllipsis" MaxWidth="290"
+                                           Visibility="{Binding HudValue, Converter={StaticResource StringEmpty}, ConverterParameter=inverse}"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+
+                <!-- ============================================================
+                     GAME OVERLAY STRIP (24 DIP tall)
+                     ============================================================ -->
+                <Grid Height="24" Margin="11,0" Visibility="{Binding Mode, Converter={StaticResource EnumMatch}, ConverterParameter=Overlay}">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <Ellipse Width="5" Height="5" Fill="{StaticResource AccentBrush}" Margin="0,0,7,0"/>
+                        <TextBlock Text="CPU" FontSize="9" Foreground="{StaticResource TextFaintBrush}" Margin="0,0,3,0"/>
+                        <TextBlock Text="{Binding Cpu, StringFormat={}{0}%}" FontSize="9.5" FontWeight="SemiBold" Foreground="{StaticResource BlueBrush}"/>
+                        <TextBlock Text="RAM" FontSize="9" Foreground="{StaticResource TextFaintBrush}" Margin="10,0,3,0"/>
+                        <TextBlock Text="{Binding Ram, StringFormat={}{0}%}" FontSize="9.5" FontWeight="SemiBold" Foreground="{StaticResource PurpleBrush}"/>
+                        <TextBlock Text="{Binding PingMs, StringFormat={}PING {0}ms}" FontSize="9.5" Foreground="{StaticResource TextDimBrush}" Margin="10,0,0,0"/>
+                        <TextBlock Text="{Binding CurrentTime}" FontSize="9.5" Foreground="{StaticResource TextDimBrush}" Margin="10,0,0,0"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- ============================================================
+                     SLIM (5 DIP tall)
+                     ============================================================ -->
+                <Grid Height="5" Visibility="{Binding Mode, Converter={StaticResource EnumMatch}, ConverterParameter=Slim}">
+                    <Border Width="54" Height="3" CornerRadius="1.5" Background="{StaticResource AccentBrush}" Opacity="0.9"/>
+                </Grid>
+
+                <!-- ============================================================
+                     EXPANDED CARD (400 DIP wide)
+                     ============================================================ -->
+                <Grid Margin="14,4,14,10" Visibility="{Binding Mode, Converter={StaticResource EnumMatch}, ConverterParameter=Expanded}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Tab bar -->
+                    <Grid Grid.Row="0" Height="26" Background="Transparent" PreviewMouseWheel="TabBar_PreviewMouseWheel">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <RadioButton Style="{StaticResource TabDot}" GroupName="IslandTabs" ToolTip="Music"
+                                         IsChecked="{Binding SelectedPanel, Converter={StaticResource EnumBool}, ConverterParameter=Media, Mode=TwoWay}">
+                                <Path Style="{StaticResource TabIconPath}"
+                                      Data="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0M21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/>
+                            </RadioButton>
+                            <RadioButton Style="{StaticResource TabDot}" GroupName="IslandTabs" ToolTip="Web"
+                                         IsChecked="{Binding SelectedPanel, Converter={StaticResource EnumBool}, ConverterParameter=Web, Mode=TwoWay}">
+                                <Path Style="{StaticResource TabIconPath}" Data="{StaticResource GeoGlobe}"/>
+                            </RadioButton>
+                            <RadioButton Style="{StaticResource TabDot}" GroupName="IslandTabs" ToolTip="Notifications"
+                                         IsChecked="{Binding SelectedPanel, Converter={StaticResource EnumBool}, ConverterParameter=Notifications, Mode=TwoWay}">
+                                <Grid>
+                                    <Path Style="{StaticResource TabIconPath}" Data="{StaticResource GeoBell}"/>
+                                    <Ellipse Width="5" Height="5" Fill="{StaticResource RedBrush}" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                             Margin="0,-1,-1,0" Visibility="{Binding UnreadNotices, Converter={StaticResource CountVis}}"/>
+                                </Grid>
+                            </RadioButton>
+                            <RadioButton Style="{StaticResource TabDot}" GroupName="IslandTabs" ToolTip="Chat"
+                                         IsChecked="{Binding SelectedPanel, Converter={StaticResource EnumBool}, ConverterParameter=Chat, Mode=TwoWay}">
+                                <Grid>
+                                    <Path Style="{StaticResource TabIconPath}" Data="{StaticResource GeoMessage}"/>
+                                    <Ellipse Width="5" Height="5" Fill="{StaticResource RedBrush}" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                             Margin="0,-1,-1,0" Visibility="{Binding IsChatOn, Converter={StaticResource BoolToVis}}"/>
+                                </Grid>
+                            </RadioButton>
+                            <RadioButton Style="{StaticResource TabDot}" GroupName="IslandTabs" ToolTip="Agents"
+                                         IsChecked="{Binding SelectedPanel, Converter={StaticResource EnumBool}, ConverterParameter=Agents, Mode=TwoWay}">
+                                <Path Style="{StaticResource TabIconPath}" Data="{StaticResource GeoTerminal}"/>
+                            </RadioButton>
+                            <RadioButton Style="{StaticResource TabDot}" GroupName="IslandTabs" ToolTip="Shelf"
+                                         IsChecked="{Binding SelectedPanel, Converter={StaticResource EnumBool}, ConverterParameter=Shelf, Mode=TwoWay}">
+                                <Path Style="{StaticResource TabIconPath}" Data="{StaticResource GeoFolder}"/>
+                            </RadioButton>
+                            <RadioButton Style="{StaticResource TabDot}" GroupName="IslandTabs" ToolTip="Clipboard"
+                                         IsChecked="{Binding SelectedPanel, Converter={StaticResource EnumBool}, ConverterParameter=Clipboard, Mode=TwoWay}">
+                                <Path Style="{StaticResource TabIconPath}" Data="{StaticResource GeoClipboard}"/>
+                            </RadioButton>
+                            <RadioButton Style="{StaticResource TabDot}" GroupName="IslandTabs" ToolTip="Widgets"
+                                         IsChecked="{Binding SelectedPanel, Converter={StaticResource EnumBool}, ConverterParameter=Widgets, Mode=TwoWay}">
+                                <Path Style="{StaticResource TabIconPath}" Data="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/>
+                            </RadioButton>
+                            <RadioButton Style="{StaticResource TabDot}" GroupName="IslandTabs" ToolTip="Controls"
+                                         IsChecked="{Binding SelectedPanel, Converter={StaticResource EnumBool}, ConverterParameter=Controls, Mode=TwoWay}">
+                                <Path Style="{StaticResource TabIconPath}"
+                                      Data="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>
+                            </RadioButton>
+                            <RadioButton Style="{StaticResource TabDot}" GroupName="IslandTabs" ToolTip="Launcher"
+                                         IsChecked="{Binding SelectedPanel, Converter={StaticResource EnumBool}, ConverterParameter=Launcher, Mode=TwoWay}">
+                                <Path Style="{StaticResource TabIconPath}" Data="M5 9h.01M12 9h.01M19 9h.01M5 15h.01M12 15h.01M19 15h.01"/>
+                            </RadioButton>
+                            <RadioButton Style="{StaticResource TabDot}" GroupName="IslandTabs" ToolTip="Deck"
+                                         IsChecked="{Binding SelectedPanel, Converter={StaticResource EnumBool}, ConverterParameter=Deck, Mode=TwoWay}">
+                                <Grid>
+                                    <Path Style="{StaticResource TabIconPath}" Data="{StaticResource GeoPhone}"/>
+                                    <Ellipse Width="5" Height="5" Fill="{StaticResource AccentBrush}" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                             Margin="0,-1,-1,0" Visibility="{Binding IsDeckOn, Converter={StaticResource BoolToVis}}"/>
+                                </Grid>
+                            </RadioButton>
+                            <RadioButton Style="{StaticResource TabDot}" GroupName="IslandTabs" ToolTip="Tiles"
+                                         IsChecked="{Binding SelectedPanel, Converter={StaticResource EnumBool}, ConverterParameter=Tiles, Mode=TwoWay}">
+                                <Path Style="{StaticResource TabIconPath}" Data="M12 14l3.5-3.5M3.34 19a10 10 0 1 1 17.32 0"/>
+                            </RadioButton>
+                            <RadioButton Style="{StaticResource TabDot}" GroupName="IslandTabs" ToolTip="Call"
+                                         IsChecked="{Binding SelectedPanel, Converter={StaticResource EnumBool}, ConverterParameter=Call, Mode=TwoWay}">
+                                <Path Style="{StaticResource TabIconPath}" Data="{StaticResource GeoHeadphones}"/>
+                            </RadioButton>
+
+                            <Rectangle Width="1" Height="11" Fill="#2EFFFFFF" Margin="6,0,6,0"/>
+
+                            <Button Style="{StaticResource GhostButton}" Width="22" Height="24" Padding="0"
+                                    ToolTip="Settings" Click="BtnSettings_Click">
+                                <Path Style="{StaticResource TabIconPath}" Width="13" Height="13" Stretch="Uniform" Opacity="0.55"
+                                      Data="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Content area -->
+                    <Grid Grid.Row="1" Margin="0,6,0,0">
+
+                        <!-- ================= MUSIC (Matches picture-4, picture-5, picture-9) ================= -->
+                        <Grid Visibility="{Binding SelectedPanel, Converter={StaticResource EnumMatch}, ConverterParameter=Media}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <!-- Top row: 74x74 art + title/artist + flat transport + palette button -->
+                            <Grid Grid.Row="0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="40"/>
+                                    <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <Button Grid.Column="0" Content="{Binding IsMuted, ConverterParameter='🔇:🔊', Converter={x:Static local:PlayPauseConverter.Instance}}" 
-                                        Style="{StaticResource IconActionButton}" 
-                                        Width="28" Height="28" 
-                                        Click="BtnToggleMute_Click" 
-                                        Margin="0,0,8,0"/>
-                                <Slider Grid.Column="1" Style="{StaticResource ModernSlider}" Value="{Binding Volume}" Maximum="100" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="2" Text="{Binding Volume, StringFormat='{}{0:F0}%'}" Foreground="#9CA3AF" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                            </Grid>
 
-                            <!-- Quick Action Buttons Grid -->
-                            <UniformGrid Rows="1" Margin="0,4,0,0">
-                                <Button Style="{StaticResource TabButtonStyle}" Background="#15FFFFFF" Click="BtnToggleMic_Click" Margin="0,0,4,0">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding IsMicMuted, ConverterParameter='🎙️❌ Mic:🎙️ Live', Converter={x:Static local:PlayPauseConverter.Instance}}"/>
-                                    </StackPanel>
-                                </Button>
-
-                                <Button Style="{StaticResource TabButtonStyle}" Background="#15FFFFFF" Click="BtnScreenshot_Click" Margin="4,0,4,0">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="📸 Snip Screen"/>
-                                    </StackPanel>
-                                </Button>
-
-                                <Button Style="{StaticResource TabButtonStyle}" Background="#15FFFFFF" Click="BtnSettings_Click" Margin="4,0,0,0">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="⚙️ Preferences"/>
-                                    </StackPanel>
-                                </Button>
-                            </UniformGrid>
-                        </StackPanel>
-                    </Grid>
-
-                    <!-- TAB 4: CLIPBOARD HISTORY PANEL -->
-                    <Grid x:Name="PanelClipboard" Grid.Row="1" Visibility="Collapsed">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="*"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-
-                        <ListBox Grid.Row="0" 
-                                 ItemsSource="{Binding ClipboardService.History}" 
-                                 Background="Transparent" 
-                                 BorderThickness="0" 
-                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                 ScrollViewer.VerticalScrollBarVisibility="Auto">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Background="#12FFFFFF" CornerRadius="8" Padding="8,6" Margin="0,0,0,4" Cursor="Hand" MouseLeftButtonDown="ClipItem_Click">
+                                <!-- Album Art + 24x24 source badge -->
+                                <Grid Width="78" Height="78" VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <Border x:Name="AlbumArt" Width="74" Height="74" CornerRadius="14" Background="#24000000"
+                                            BorderBrush="#24FFFFFF" BorderThickness="1" ClipToBounds="True"
+                                            HorizontalAlignment="Left" VerticalAlignment="Top">
                                         <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Grid.Column="0" Text="{Binding IsUrl, ConverterParameter='🔗:📄', Converter={x:Static local:PlayPauseConverter.Instance}}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                            <TextBlock Grid.Column="1" Text="{Binding PreviewText}" Foreground="#F3F4F6" FontSize="11" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                            <TextBlock Grid.Column="2" Text="{Binding TimeAgo}" Foreground="#6B7280" FontSize="10" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                            <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoPlay}" Width="22" Height="22" Opacity="0.28"/>
+                                            <Image Source="{Binding Media.Thumbnail}" Stretch="UniformToFill"/>
                                         </Grid>
                                     </Border>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
+                                    <Border Width="24" Height="24" CornerRadius="8" Background="{Binding Media.AccentBrush}"
+                                            BorderBrush="#FF101218" BorderThickness="2"
+                                            HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                            ToolTip="{Binding Media.SourceLabel}">
+                                        <TextBlock Text="{Binding Media.SourceInitial}" FontSize="10" FontWeight="Bold"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#0B0D12"/>
+                                    </Border>
+                                </Grid>
 
-                        <Button Grid.Row="1" Content="Clear Unpinned History" Style="{StaticResource TabButtonStyle}" HorizontalAlignment="Right" Click="BtnClearClip_Click" Margin="0,4,0,0"/>
-                    </Grid>
+                                <!-- Title & Tinted Artist -->
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
+                                    <TextBlock Text="{Binding Media.Title}" FontSize="14" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding Media.Artist}" FontSize="11.5" Foreground="{Binding Media.ArtistBrush}"
+                                               Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
 
-                    <!-- TAB 5: SHELF FILE DROP PANEL -->
-                    <Grid x:Name="PanelShelf" Grid.Row="1" Visibility="Collapsed">
-                        <Grid>
-                            <!-- Drop Zone Empty Prompt -->
-                            <Border BorderBrush="#35FFFFFF" BorderThickness="1.5" CornerRadius="12" Padding="14" Background="#0DFFFFFF">
+                                <!-- Flat transport + top-right Palette toggle -->
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                    <Border CornerRadius="8" Background="#22FFFFFF" BorderBrush="#38FFFFFF" BorderThickness="1"
+                                            Width="24" Height="24" HorizontalAlignment="Right" Margin="0,-6,0,6">
+                                        <Button Style="{StaticResource GhostButton}" Padding="0" Click="BtnToggleAmbient_Click" ToolTip="Album ambient color">
+                                            <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoPalette}" Width="12" Height="12"
+                                                  Stroke="{Binding AlbumAmbientGlow, Converter={StaticResource BoolToBrush}, ConverterParameter='#FFFFFF:#8E96A4'}"/>
+                                        </Button>
+                                    </Border>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Style="{StaticResource GhostButton}" Width="28" Height="28" Padding="0" Click="BtnPrev_Click" ToolTip="Previous">
+                                            <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoPrev}" Width="13" Height="13" Fill="{StaticResource TextDimBrush}" Stroke="{StaticResource TextDimBrush}"/>
+                                        </Button>
+                                        <Button Style="{StaticResource GhostButton}" Width="34" Height="34" Padding="0" Margin="4,0" Click="BtnPlayPause_Click" ToolTip="Play / Pause">
+                                            <Path Data="{Binding Media.IsPlaying, Converter={StaticResource Glyph}, ConverterParameter='M6 4h4v16H6zM14 4h4v16h-4z:M6 4l14 8-14 8z'}"
+                                                  Fill="White" Stretch="Uniform" Width="16" Height="16"/>
+                                        </Button>
+                                        <Button Style="{StaticResource GhostButton}" Width="28" Height="28" Padding="0" Click="BtnNext_Click" ToolTip="Next">
+                                            <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoNext}" Width="13" Height="13" Fill="{StaticResource TextDimBrush}" Stroke="{StaticResource TextDimBrush}"/>
+                                        </Button>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Wavy Squiggle Scrubber + Time row -->
+                            <Grid Grid.Row="1" Margin="0,6,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <controls:WavyProgressSlider x:Name="MediaWavySlider"
+                                                             Value="{Binding Media.ProgressPercentage, Mode=OneWay}"
+                                                             IsPlaying="{Binding Media.IsPlaying}"
+                                                             WaveBrush="{Binding Media.AccentBrush}"
+                                                             SeekCompleted="WavySlider_SeekCompleted"/>
+                                <Grid Grid.Row="1" Margin="0,1,0,0">
+                                    <TextBlock Text="{Binding Media.FormattedPosition}" Style="{StaticResource Mono}" FontSize="9.5"
+                                               Foreground="{StaticResource TextDimBrush}" HorizontalAlignment="Left"/>
+                                    <TextBlock Text="{Binding Media.FormattedRemaining}" Style="{StaticResource Mono}" FontSize="9.5"
+                                               Foreground="{StaticResource TextDimBrush}" HorizontalAlignment="Right"/>
+                                </Grid>
+                            </Grid>
+
+                            <!-- Compact volume + shuffle/repeat row (picture-4) -->
+                            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,2,0,0">
+                                <Button Style="{StaticResource GhostButton}" Width="22" Height="20" Padding="0" Click="BtnShuffle_Click" ToolTip="Shuffle">
+                                    <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoShuffle}" Width="11" Height="11"
+                                          Stroke="{Binding Media.IsShuffleEnabled, Converter={StaticResource BoolToBrush}, ConverterParameter='#3BE3A6:#67717F'}"/>
+                                </Button>
+                                <Button Style="{StaticResource GhostButton}" Width="22" Height="20" Padding="0" Margin="2,0,8,0" Click="BtnRepeat_Click" ToolTip="Repeat">
+                                    <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoRepeat}" Width="11" Height="11" Stroke="{StaticResource TextFaintBrush}"/>
+                                </Button>
+                                <Button Style="{StaticResource GhostButton}" Width="20" Height="20" Padding="0" Click="BtnToggleMute_Click" ToolTip="Mute">
+                                    <Path Style="{StaticResource VectorIcon}" Width="12" Height="12"
+                                          Data="{Binding IsMuted, Converter={StaticResource Glyph}, ConverterParameter='M11 5L6 9H2v6h4l5 4V5zM22 9l-6 6M16 9l6 6:M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14'}"/>
+                                </Button>
+                                <Slider Style="{StaticResource ModernSlider}" Width="88" Minimum="0" Maximum="100" Value="{Binding Volume}" Margin="4,0,0,0"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- ================= WIDGETS (Matches picture-1: 2x2 Grid + center Bell circle) ================= -->
+                        <Grid Visibility="{Binding SelectedPanel, Converter={StaticResource EnumMatch}, ConverterParameter=Widgets}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <!-- Top-Left: Calendar + Week strip -->
+                            <Border Grid.Row="0" Grid.Column="0" Background="#28000000" BorderBrush="#1AFFFFFF" BorderThickness="1"
+                                    CornerRadius="14" Padding="10,7" Margin="0,0,4,4">
                                 <Grid>
-                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding ShelfFiles.Count, ConverterParameter='Empty', Converter={x:Static local:CollectionEmptyConverter.Instance}}">
-                                        <TextBlock Text="📥" FontSize="26" HorizontalAlignment="Center" Margin="0,0,0,4"/>
-                                        <TextBlock Text="Drag and drop files here" Foreground="#F3F4F6" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-                                        <TextBlock Text="Holds files temporarily so you can drag them anywhere" Foreground="#9CA3AF" FontSize="10" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding DayNumber}" FontSize="22" FontFamily="{StaticResource FontDisplay}" FontWeight="SemiBold"/>
+                                            <StackPanel Margin="6,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding DayOfWeekShort}" FontSize="8.5" FontWeight="SemiBold" Foreground="{StaticResource TextDimBrush}"/>
+                                                <TextBlock Text="{Binding MonthShort}" FontSize="8.5" Foreground="{StaticResource TextFaintBrush}"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding IsoWeekLabel}" FontSize="9" Foreground="{StaticResource TextFaintBrush}"
+                                                   HorizontalAlignment="Right" VerticalAlignment="Top"/>
+                                    </Grid>
+
+                                    <ItemsControl Grid.Row="1" ItemsSource="{Binding WeekDays}" VerticalAlignment="Bottom">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <UniformGrid Columns="7"/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border CornerRadius="6" Padding="0,1" HorizontalAlignment="Center" Width="21"
+                                                        Background="{Binding IsToday, Converter={StaticResource BoolToBrush}, ConverterParameter='#40FFFFFF:#00000000'}">
+                                                    <StackPanel HorizontalAlignment="Center">
+                                                        <TextBlock Text="{Binding DayLetter}" FontSize="7.5" FontWeight="SemiBold"
+                                                                   HorizontalAlignment="Center" Foreground="{StaticResource TextFaintBrush}"/>
+                                                        <TextBlock Text="{Binding DayNumber}" FontSize="8.5" FontWeight="SemiBold"
+                                                                   HorizontalAlignment="Center" Foreground="{StaticResource TextBrush}"/>
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Grid>
+                            </Border>
+
+                            <!-- Top-Right: Focus timer -->
+                            <Border Grid.Row="0" Grid.Column="1" Background="#28000000" BorderBrush="#1AFFFFFF" BorderThickness="1"
+                                    CornerRadius="14" Padding="10,7" Margin="4,0,0,4">
+                                <Grid VerticalAlignment="Center">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <controls:RingGauge Width="48" Height="48" StrokeThickness="3" Value="{Binding TimerProgress}"
+                                                        Label="{Binding FormattedTimer}" LabelSize="9.5"
+                                                        GaugeBrush="White" TrackBrush="#28FFFFFF"/>
+                                    <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock Text="Focus timer" FontSize="11" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding FocusSummary}" FontSize="9" Foreground="{StaticResource TextDimBrush}" Margin="0,1,0,5"/>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Style="{StaticResource RoundIconButton}" Width="24" Height="24" Background="White"
+                                                    Click="BtnPomodoro_Click" ToolTip="Start / Pause">
+                                                <Path Data="{Binding IsTimerRunning, Converter={StaticResource Glyph}, ConverterParameter='M6 4h4v16H6zM14 4h4v16h-4z:M6 4l14 8-14 8z'}"
+                                                      Fill="#0B0D12" Stretch="Uniform" Width="9" Height="9"/>
+                                            </Button>
+                                            <Button Style="{StaticResource Pill}" Padding="7,2" FontSize="10" Margin="6,0,4,0" Content="-" Click="BtnFocusMinus_Click"/>
+                                            <Button Style="{StaticResource Pill}" Padding="7,2" FontSize="10" Content="+" Click="BtnFocusPlus_Click"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- Bottom-Left: Weather -->
+                            <Border Grid.Row="1" Grid.Column="0" Background="#28000000" BorderBrush="#1AFFFFFF" BorderThickness="1"
+                                    CornerRadius="14" Padding="11,8" Margin="0,4,4,0">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="*"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid>
+                                        <TextBlock Text="{Binding Weather.Temperature}" FontSize="22" FontFamily="{StaticResource FontDisplay}" FontWeight="SemiBold"/>
+                                        <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoCloudSun}" Width="18" Height="18"
+                                              HorizontalAlignment="Right" VerticalAlignment="Top" Stroke="#E6FFFFFF"/>
+                                    </Grid>
+                                    <Grid Grid.Row="1">
+                                        <TextBlock Text="{Binding Weather.Condition}" FontSize="9.5" Foreground="{StaticResource TextDimBrush}" HorizontalAlignment="Left"/>
+                                        <TextBlock Text="{Binding Weather.HighLow}" FontSize="9.5" Foreground="{StaticResource TextDimBrush}" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                </Grid>
+                            </Border>
+
+                            <!-- Bottom-Right: CPU / GPU / RAM sparklines + Network rates -->
+                            <Border Grid.Row="1" Grid.Column="1" Background="#28000000" BorderBrush="#1AFFFFFF" BorderThickness="1"
+                                    CornerRadius="14" Padding="10,7" Margin="4,4,0,0">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="*"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+
+                                    <StackPanel VerticalAlignment="Center">
+                                        <Grid Margin="0,0,0,2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="28"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="32"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="CPU" FontSize="8.5" Foreground="{StaticResource TextDimBrush}"/>
+                                            <controls:SparklineGraph Grid.Column="1" Value="{Binding Cpu}" LineBrush="White" Height="10" Margin="4,0"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding Cpu, StringFormat={}{0}%}" Style="{StaticResource Mono}" FontSize="8.5" HorizontalAlignment="Right"/>
+                                        </Grid>
+                                        <Grid Margin="0,0,0,2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="28"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="32"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="GPU" FontSize="8.5" Foreground="{StaticResource TextDimBrush}"/>
+                                            <controls:SparklineGraph Grid.Column="1" Value="{Binding Gpu}" LineBrush="{StaticResource PurpleBrush}" Height="10" Margin="4,0"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding Gpu, StringFormat={}{0}%}" Style="{StaticResource Mono}" FontSize="8.5" HorizontalAlignment="Right"/>
+                                        </Grid>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="28"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="32"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="RAM" FontSize="8.5" Foreground="{StaticResource TextDimBrush}"/>
+                                            <controls:SparklineGraph Grid.Column="1" Value="{Binding Ram}" LineBrush="{StaticResource AmberBrush}" Height="10" Margin="4,0"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding Ram, StringFormat={}{0}%}" Style="{StaticResource Mono}" FontSize="8.5" HorizontalAlignment="Right"/>
+                                        </Grid>
                                     </StackPanel>
 
-                                    <!-- Files List -->
-                                    <Grid>
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="*"/>
-                                            <RowDefinition Height="Auto"/>
-                                        </Grid.RowDefinitions>
-                                        <ListBox Grid.Row="0" ItemsSource="{Binding ShelfFiles}" Background="Transparent" BorderThickness="0">
-                                            <ListBox.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Border Background="#15FFFFFF" CornerRadius="8" Padding="8,4" Margin="0,0,0,4" Cursor="Hand" MouseLeftButtonDown="ShelfItem_Click">
-                                                        <Grid>
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="Auto"/>
-                                                                <ColumnDefinition Width="*"/>
-                                                                <ColumnDefinition Width="Auto"/>
-                                                            </Grid.ColumnDefinitions>
-                                                            <TextBlock Grid.Column="0" Text="📁" Margin="0,0,6,0"/>
-                                                            <TextBlock Grid.Column="1" Text="{Binding FileName}" Foreground="#F9FAFB" FontSize="11" FontWeight="Medium" TextTrimming="CharacterEllipsis"/>
-                                                            <TextBlock Grid.Column="2" Text="{Binding FormattedSize}" Foreground="#9CA3AF" FontSize="10" Margin="6,0,0,0"/>
-                                                        </Grid>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ListBox.ItemTemplate>
-                                        </ListBox>
-                                        <Button Grid.Row="1" Content="Clear Shelf" Style="{StaticResource TabButtonStyle}" HorizontalAlignment="Right" Click="BtnClearShelf_Click" Margin="0,2,0,0"/>
+                                    <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,3,0,0">
+                                        <TextBlock Text="{Binding NetDownLabel, StringFormat={}↓ {0}}" Style="{StaticResource Mono}" FontSize="8.5" Foreground="{StaticResource TextDimBrush}"/>
+                                        <TextBlock Text="{Binding NetUpLabel, StringFormat={}↑ {0}}" Style="{StaticResource Mono}" FontSize="8.5" Foreground="{StaticResource TextDimBrush}" Margin="12,0,0,0"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- Floating Center Bell Badge (matches picture-1) -->
+                            <Border Grid.Row="0" Grid.RowSpan="2" Grid.Column="0" Grid.ColumnSpan="2"
+                                    Width="34" Height="34" CornerRadius="17"
+                                    Background="#E811131A" BorderBrush="#38FFFFFF" BorderThickness="1"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Button Style="{StaticResource GhostButton}" Padding="0" Click="BtnNoticesShortcut_Click" ToolTip="Notifications &amp; Reminders">
+                                    <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoBell}" Width="14" Height="14" Stroke="White"/>
+                                </Button>
+                            </Border>
+                        </Grid>
+
+                        <!-- ================= SHELF ================= -->
+                        <Grid Visibility="{Binding SelectedPanel, Converter={StaticResource EnumMatch}, ConverterParameter=Shelf}">
+                            <Border BorderBrush="#2AFFFFFF" BorderThickness="1" CornerRadius="14" Background="#16000000" Padding="9">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+
+                                    <Grid Margin="2,0,2,5">
+                                        <TextBlock Text="SHELF" Style="{StaticResource Micro}" FontSize="9.5"/>
+                                        <TextBlock Text="{Binding ShelfSummary}" Style="{StaticResource Micro}" HorizontalAlignment="Right"/>
+                                    </Grid>
+
+                                    <ListBox x:Name="ShelfList" Grid.Row="1" Style="{StaticResource BareList}" ItemsSource="{Binding ShelfFiles}">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{StaticResource RaiseBrush}" CornerRadius="9" Padding="8,4" Margin="0,0,0,2"
+                                                        MouseLeftButtonUp="ShelfItem_Click" Cursor="Hand">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoFile}" Width="11" Height="11" Margin="0,0,7,0"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding FileName}" FontSize="10" FontWeight="Medium" TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Grid.Column="2" Text="{Binding FormattedSize}" Style="{StaticResource Micro}" Margin="8,0,0,0"/>
+                                                        <Button Grid.Column="3" Style="{StaticResource GhostButton}" Padding="3" Margin="5,0,0,0" Click="ShelfReveal_Click" ToolTip="Show in folder">
+                                                            <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoExternal}" Width="9" Height="9"/>
+                                                        </Button>
+                                                        <Button Grid.Column="4" Style="{StaticResource GhostButton}" Padding="3" Click="ShelfRemove_Click" ToolTip="Remove">
+                                                            <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoX}" Width="9" Height="9"/>
+                                                        </Button>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+
+                                    <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                                                Visibility="{Binding ShelfFiles.Count, Converter={StaticResource EmptyVis}}">
+                                        <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoFolder}" Width="20" Height="20" Opacity="0.45" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="Drop files here" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                                    </StackPanel>
+
+                                    <Grid Grid.Row="2" Margin="0,5,0,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Style="{StaticResource Pill}" Padding="8,4" FontSize="9.5" Content="Open" Click="BtnOpenShelfSelected_Click" Margin="0,0,4,0"/>
+                                            <Button Style="{StaticResource Pill}" Padding="8,4" FontSize="9.5" Content="Copy path" Click="BtnCopyShelfPath_Click" Margin="0,0,4,0"/>
+                                            <Button Style="{StaticResource Pill}" Padding="8,4" FontSize="9.5" Content="Folder" Click="BtnOpenShelfFolder_Click"/>
+                                        </StackPanel>
+                                        <Button Style="{StaticResource Pill}" Padding="8,4" FontSize="9.5" Content="Clear" HorizontalAlignment="Right" Click="BtnClearShelf_Click"/>
                                     </Grid>
                                 </Grid>
                             </Border>
                         </Grid>
-                    </Grid>
 
-                    <!-- TAB 6: AI AGENT MONITOR PANEL -->
-                    <Grid x:Name="PanelAgents" Grid.Row="1" Visibility="Collapsed">
-                        <Border Background="#12FFFFFF" CornerRadius="16" Padding="14">
-                            <StackPanel VerticalAlignment="Center">
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                    <TextBlock Text="🤖" FontSize="16" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="AI Agent Live Activity" Foreground="#F9FAFB" FontSize="13" FontWeight="Bold" VerticalAlignment="Center"/>
-                                    <Border Background="{Binding Agent.StateColor}" CornerRadius="8" Padding="6,2" Margin="10,0,0,0" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Agent.StateBadge}" Foreground="#0A0A0F" FontSize="10" FontWeight="Bold"/>
-                                    </Border>
+                        <!-- ================= CLIPBOARD (Matches picture-6: 2-column dark cards + white active chip) ================= -->
+                        <Grid Visibility="{Binding SelectedPanel, Converter={StaticResource EnumMatch}, ConverterParameter=Clipboard}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <Grid Margin="0,0,0,6">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton Style="{StaticResource FilterChip}" GroupName="ClipFilters" Content="All"
+                                                 IsChecked="{Binding SelectedClipFilter, Converter={StaticResource EnumBool}, ConverterParameter=All, Mode=TwoWay}"/>
+                                    <RadioButton Style="{StaticResource FilterChip}" GroupName="ClipFilters" Content="Text"
+                                                 IsChecked="{Binding SelectedClipFilter, Converter={StaticResource EnumBool}, ConverterParameter=Text, Mode=TwoWay}"/>
+                                    <RadioButton Style="{StaticResource FilterChip}" GroupName="ClipFilters" Content="Links"
+                                                 IsChecked="{Binding SelectedClipFilter, Converter={StaticResource EnumBool}, ConverterParameter=Links, Mode=TwoWay}"/>
+                                    <RadioButton Style="{StaticResource FilterChip}" GroupName="ClipFilters" Content="Pinned"
+                                                 IsChecked="{Binding SelectedClipFilter, Converter={StaticResource EnumBool}, ConverterParameter=Pinned, Mode=TwoWay}"/>
+                                </StackPanel>
+                                <Button Style="{StaticResource GhostButton}" Content="Clear" FontSize="10" Padding="6,2" HorizontalAlignment="Right" Click="BtnClearClip_Click"/>
+                            </Grid>
+
+                            <ListBox x:Name="ClipList" Grid.Row="1" Style="{StaticResource BareList}" ItemsSource="{Binding FilteredClips}">
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="2" VerticalAlignment="Top"/>
+                                    </ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#CC0D0F16" BorderBrush="#26FFFFFF" BorderThickness="1"
+                                                CornerRadius="12" Padding="8,7" Margin="0,0,5,5" Cursor="Hand"
+                                                MouseLeftButtonUp="ClipItem_Click">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Border Width="26" Height="26" CornerRadius="7" Background="#1EFFFFFF" Margin="0,0,8,0">
+                                                    <TextBlock Text="T" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{Binding KindBrush}"/>
+                                                </Border>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding PreviewText}" FontSize="10" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                    <StackPanel Orientation="Horizontal" Margin="0,1,0,0">
+                                                        <TextBlock Text="{Binding KindLabel}" FontSize="8.5" Foreground="{StaticResource TextDimBrush}"/>
+                                                        <TextBlock Text=" · " FontSize="8.5" Foreground="{StaticResource TextFaintBrush}"/>
+                                                        <TextBlock Text="{Binding Timestamp, Converter={StaticResource TimeAgo}}" FontSize="8.5" Foreground="{StaticResource TextDimBrush}"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                                <Button Grid.Column="2" Style="{StaticResource GhostButton}" Padding="2" Click="ClipPin_Click" ToolTip="Pin">
+                                                    <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoPin}" Width="9" Height="9"
+                                                          Stroke="{Binding IsPinned, Converter={StaticResource BoolToBrush}, ConverterParameter='#3BE3A6:#67717F'}"/>
+                                                </Button>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+
+                            <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                                        Visibility="{Binding FilteredClips.Count, Converter={StaticResource EmptyVis}}">
+                                <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoClipboard}" Width="18" Height="18" Opacity="0.45" HorizontalAlignment="Center"/>
+                                <TextBlock Text="Nothing copied yet" Style="{StaticResource Caption}" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- ================= APPS ================= -->
+                        <Grid Visibility="{Binding SelectedPanel, Converter={StaticResource EnumMatch}, ConverterParameter=Launcher}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox Style="{StaticResource InputBox}" Padding="8,5" FontSize="10"
+                                         Text="{Binding LauncherQuery, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Text="Search Start menu…" Style="{StaticResource Caption}" FontSize="10" Margin="9,0,0,0" IsHitTestVisible="False"
+                                           Visibility="{Binding LauncherQuery, Converter={StaticResource StringEmpty}}"/>
+                                <Button Grid.Column="1" Style="{StaticResource Pill}" Padding="8,4" FontSize="9.5" Content="Refresh" Margin="5,0,0,0" Click="BtnRefreshApps_Click"/>
+                            </Grid>
+
+                            <ListBox Grid.Row="1" Style="{StaticResource BareList}" ItemsSource="{Binding LauncherApps}">
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel/>
+                                    </ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{StaticResource RaiseBrush}" CornerRadius="9" Padding="6,5" Width="116" Margin="0,0,5,4"
+                                                MouseLeftButtonUp="AppItem_Click" Cursor="Hand" ToolTip="{Binding Name}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Border Width="20" Height="20" CornerRadius="5" Background="#14FFFFFF" Margin="0,0,6,0">
+                                                    <Grid>
+                                                        <TextBlock Text="{Binding Initial}" FontSize="9" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource TextDimBrush}"/>
+                                                        <Image Source="{Binding Icon}" Width="16" Height="16"/>
+                                                    </Grid>
+                                                </Border>
+                                                <TextBlock Text="{Binding Name}" FontSize="9.5" TextTrimming="CharacterEllipsis" Width="74"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+
+                            <TextBlock Grid.Row="1" Text="Loading apps…" Style="{StaticResource Caption}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Visibility="{Binding IsLauncherLoading, Converter={StaticResource BoolToVis}}"/>
+                            <TextBlock Grid.Row="1" Text="No matching app" Style="{StaticResource Caption}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Visibility="{Binding LauncherApps.Count, Converter={StaticResource EmptyVis}}"/>
+                        </Grid>
+
+                        <!-- ================= NOTICES + REMINDERS ================= -->
+                        <Grid Visibility="{Binding SelectedPanel, Converter={StaticResource EnumMatch}, ConverterParameter=Notifications}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.35*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Border Style="{StaticResource Card}" Background="#28000000" Margin="0,0,6,0" Padding="9">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid Margin="0,0,0,5">
+                                        <TextBlock Text="NOTICES" Style="{StaticResource Micro}" FontSize="9"/>
+                                        <Button Style="{StaticResource GhostButton}" Content="Clear" FontSize="9" Padding="4,1" HorizontalAlignment="Right" Click="BtnClearNotices_Click"/>
+                                    </Grid>
+                                    <ListBox Grid.Row="1" Style="{StaticResource BareList}" ItemsSource="{Binding Notices}">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{StaticResource RaiseBrush}" CornerRadius="8" Padding="7,5" Margin="0,0,0,2" Cursor="Hand"
+                                                        MouseLeftButtonUp="Notice_Click" ToolTip="Click to copy">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding Title}" FontSize="10" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                            <TextBlock Text="{Binding Detail}" FontSize="9" Foreground="{StaticResource TextDimBrush}" TextTrimming="CharacterEllipsis"/>
+                                                        </StackPanel>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Timestamp, Converter={StaticResource TimeAgo}}" Style="{StaticResource Micro}" Margin="6,0,0,0"/>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <TextBlock Grid.Row="1" Text="No notices yet" Style="{StaticResource Caption}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Visibility="{Binding Notices.Count, Converter={StaticResource EmptyVis}}"/>
+                                </Grid>
+                            </Border>
+
+                            <Border Grid.Column="1" Style="{StaticResource Card}" Background="#28000000" Padding="9">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid>
+                                        <TextBlock Text="REMINDERS" Style="{StaticResource Micro}" FontSize="9"/>
+                                        <TextBlock Text="{Binding ReminderCount}" Style="{StaticResource Micro}" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                    <TextBox Grid.Row="1" Style="{StaticResource InputBox}" Margin="0,5,0,4" Padding="6,4" FontSize="9.5"
+                                             Text="{Binding NewReminderText, UpdateSourceTrigger=PropertyChanged}"
+                                             KeyDown="NewReminder_KeyDown"/>
+                                    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,4">
+                                        <Button Style="{StaticResource ChipButton}" Padding="6,2" Content="10m" Tag="10" Click="BtnQuickReminder_Click" Margin="0,0,3,0"/>
+                                        <Button Style="{StaticResource ChipButton}" Padding="6,2" Content="30m" Tag="30" Click="BtnQuickReminder_Click" Margin="0,0,3,0"/>
+                                        <Button Style="{StaticResource ChipButton}" Padding="6,2" Content="1h" Tag="60" Click="BtnQuickReminder_Click"/>
+                                    </StackPanel>
+                                    <ListBox Grid.Row="3" Style="{StaticResource BareList}" ItemsSource="{Binding Reminders}">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{StaticResource RaiseBrush}" CornerRadius="8" Padding="7,4" Margin="0,0,0,2">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding Text}" FontSize="9.5" FontWeight="Medium" TextTrimming="CharacterEllipsis"/>
+                                                            <TextBlock Text="{Binding DueLabel}" Style="{StaticResource Micro}" FontSize="8.5"/>
+                                                        </StackPanel>
+                                                        <Button Grid.Column="1" Style="{StaticResource GhostButton}" Padding="2" Click="ReminderSnooze_Click" ToolTip="Snooze 10m">
+                                                            <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoClock}" Width="9" Height="9"/>
+                                                        </Button>
+                                                        <Button Grid.Column="2" Style="{StaticResource GhostButton}" Padding="2" Click="ReminderDone_Click" ToolTip="Dismiss">
+                                                            <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoCheck}" Width="9" Height="9"/>
+                                                        </Button>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <TextBlock Grid.Row="3" Text="No reminders" Style="{StaticResource Caption}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Visibility="{Binding Reminders.Count, Converter={StaticResource EmptyVis}}"/>
+                                </Grid>
+                            </Border>
+                        </Grid>
+
+                        <!-- ================= CONTROLS (2 vertical pill sliders + 3x2 squircle tiles) ================= -->
+                        <Grid Visibility="{Binding SelectedPanel, Converter={StaticResource EnumMatch}, ConverterParameter=Controls}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="120"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <Grid Grid.Row="0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <controls:VerticalSliderTile Grid.Column="0" Width="56" Height="120" Margin="0,0,8,0"
+                                                             Minimum="20" Maximum="100"
+                                                             Value="{Binding BrightnessLevel, Mode=TwoWay}"
+                                                             IconData="{StaticResource GeoSun}"
+                                                             ToolTip="Brightness"/>
+
+                                <controls:VerticalSliderTile Grid.Column="1" Width="56" Height="120" Margin="0,0,8,0"
+                                                             Minimum="0" Maximum="100"
+                                                             Value="{Binding Volume, Mode=TwoWay}"
+                                                             Dimmed="{Binding IsMuted}"
+                                                             IconData="{StaticResource GeoVolume}"
+                                                             ToolTip="Volume"/>
+
+                                <UniformGrid Grid.Column="2" Columns="3" Rows="2">
+                                    <Button Click="BtnToggleNightLight_Click" Margin="0,0,5,5" ToolTip="Night light">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource TileButton}">
+                                                <Setter Property="Margin" Value="0,0,5,5"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding NightLightEnabled}" Value="True">
+                                                        <Setter Property="Background" Value="#3CF7C75B"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoMoon}" Width="14" Height="14" HorizontalAlignment="Center"
+                                                  Stroke="{Binding NightLightEnabled, Converter={StaticResource BoolToBrush}, ConverterParameter='#F7C75B:#F6F8FB'}"/>
+                                            <TextBlock Text="Warm" FontSize="9" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button Click="BtnToggleMute_Click" Margin="0,0,5,5" ToolTip="Mute audio">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource TileButton}">
+                                                <Setter Property="Margin" Value="0,0,5,5"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsMuted}" Value="True">
+                                                        <Setter Property="Background" Value="#3CFF8A8A"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <Path Style="{StaticResource VectorIcon}" Width="14" Height="14" HorizontalAlignment="Center"
+                                                  Data="{Binding IsMuted, Converter={StaticResource Glyph}, ConverterParameter='M11 5L6 9H2v6h4l5 4V5zM22 9l-6 6M16 9l6 6:M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14'}"
+                                                  Stroke="{Binding IsMuted, Converter={StaticResource BoolToBrush}, ConverterParameter='#FF8A8A:#F6F8FB'}"/>
+                                            <TextBlock Text="Mute" FontSize="9" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button Click="BtnToggleMic_Click" Margin="0,0,0,5" ToolTip="Toggle microphone">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource TileButton}">
+                                                <Setter Property="Margin" Value="0,0,0,5"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsMicMuted}" Value="True">
+                                                        <Setter Property="Background" Value="#3CFF8A8A"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <Path Style="{StaticResource VectorIcon}" Width="14" Height="14" HorizontalAlignment="Center"
+                                                  Data="{Binding IsMicMuted, Converter={StaticResource Glyph}, ConverterParameter='M2 2l20 20M18.89 13.23A7.12 7.12 0 0 0 19 12v-2M5 10v2a7 7 0 0 0 12 5M15 9.34V5a3 3 0 0 0-5.68-1.33M9 9v3a3 3 0 0 0 5.12 2.12M12 19v3:M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3'}"
+                                                  Stroke="{Binding IsMicMuted, Converter={StaticResource BoolToBrush}, ConverterParameter='#FF8A8A:#3BE3A6'}"/>
+                                            <TextBlock Text="Mic" FontSize="9" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button Style="{StaticResource TileButton}" Margin="0,0,5,0" Click="BtnSnip_Click" ToolTip="Snip area">
+                                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoScissors}" Width="14" Height="14" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="Snip" FontSize="9" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button Style="{StaticResource TileButton}" Margin="0,0,5,0" Click="BtnScreenshot_Click" ToolTip="Full screenshot">
+                                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoCamera}" Width="14" Height="14" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="Shot" FontSize="9" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button Style="{StaticResource TileButton}" Margin="0" Click="BtnLock_Click" ToolTip="Lock PC">
+                                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoLock}" Width="14" Height="14" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="Lock" FontSize="9" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                    </Button>
+                                </UniformGrid>
+                            </Grid>
+
+                            <Grid Grid.Row="1" Margin="0,8,0,0" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoBattery}" Width="13" Height="13" Margin="0,0,5,0"
+                                          Stroke="{Binding IsCharging, Converter={StaticResource BoolToBrush}, ConverterParameter='#3BE3A6:#9BA6B5'}"/>
+                                    <TextBlock Text="{Binding Battery, StringFormat={}{0}%}" Style="{StaticResource Mono}" FontSize="10"/>
                                 </StackPanel>
 
-                                <Border Background="#1A000000" CornerRadius="8" Padding="10" Margin="0,0,0,8">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Style="{StaticResource Pill}" Padding="8,4" FontSize="9.5" Content="Captures" Margin="0,0,5,0" Click="BtnCaptures_Click"/>
+                                    <Button Style="{StaticResource Pill}" Padding="8,4" FontSize="9.5" Content="Folder" Click="BtnOpenCaptureFolder_Click"/>
+                                </StackPanel>
+                            </Grid>
+                        </Grid>
+
+                        <!-- ================= AGENTS ================= -->
+                        <Grid Visibility="{Binding SelectedPanel, Converter={StaticResource EnumMatch}, ConverterParameter=Agents}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.25*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Border Style="{StaticResource Card}" Background="#28000000" Margin="0,0,6,0" Padding="10">
+                                <StackPanel VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                        <Ellipse Width="7" Height="7" Fill="{Binding Agent.StateColor}" Margin="0,0,6,0"/>
+                                        <TextBlock Text="{Binding Agent.AgentName}" FontSize="12" FontWeight="Bold"/>
+                                        <Border Background="{Binding Agent.StateColor}" CornerRadius="6" Padding="5,1" Margin="6,0,0,0">
+                                            <TextBlock Text="{Binding Agent.StateBadge}" Foreground="#08100C" FontSize="8.5" FontWeight="Bold"/>
+                                        </Border>
+                                    </StackPanel>
+
+                                    <Border Style="{StaticResource SunkenCard}" Padding="8" Margin="0,0,0,6">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Agent.Summary}" FontSize="10.5" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{Binding Agent.Detail}" Style="{StaticResource Caption}" FontSize="9.5" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <TextBlock Text="{Binding Agent.LastActivity, StringFormat={}Active {0:HH:mm:ss}}" Style="{StaticResource Micro}"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="1" Style="{StaticResource Card}" Background="#28000000" Padding="10">
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="WEBHOOK" Style="{StaticResource Micro}" Margin="0,0,0,4"/>
+                                    <Border Style="{StaticResource SunkenCard}" Padding="7">
+                                        <TextBlock Text="{Binding WebhookUrl}" Style="{StaticResource Mono}" FontSize="9" TextWrapping="Wrap" Foreground="{StaticResource AccentBrush}"/>
+                                    </Border>
+                                    <Button Style="{StaticResource Pill}" Padding="8,4" FontSize="9.5" Content="Copy endpoint" Margin="0,6,0,0" Click="BtnCopyWebhook_Click"/>
+                                    <TextBlock Text="POST { name, action, status }" Style="{StaticResource Caption}" FontSize="9" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <!-- ================= WEB ================= -->
+                        <Grid Visibility="{Binding SelectedPanel, Converter={StaticResource EnumMatch}, ConverterParameter=Web}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox Style="{StaticResource InputBox}" FontSize="10.5" Padding="8,5"
+                                         Text="{Binding WebUrl, UpdateSourceTrigger=PropertyChanged}"
+                                         KeyDown="WebUrl_KeyDown"/>
+                                <Button Grid.Column="1" Style="{StaticResource AccentPill}" Content="Open" FontSize="10"
+                                        Padding="12,5" Margin="6,0,0,0" Click="BtnOpenWeb_Click"/>
+                            </Grid>
+
+                            <UniformGrid Grid.Row="1" Columns="3" Rows="2" Margin="0,8,0,0">
+                                <Button Style="{StaticResource TileButton}" Margin="0,0,5,5" Tag="https://youtube.com" Click="SiteChip_Click">
                                     <StackPanel>
-                                        <TextBlock Text="{Binding Agent.Summary}" Foreground="#F3F4F6" FontSize="12" FontWeight="SemiBold"/>
-                                        <TextBlock Text="{Binding Agent.Detail}" Foreground="#9CA3AF" FontSize="11" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                        <Ellipse Width="6" Height="6" Fill="#FF4444" HorizontalAlignment="Left" Margin="0,0,0,4"/>
+                                        <TextBlock Text="YouTube" FontSize="10.5" FontWeight="SemiBold"/>
+                                        <TextBlock Text="youtube.com" Style="{StaticResource Micro}" FontSize="8.5"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource TileButton}" Margin="0,0,5,5" Tag="https://github.com" Click="SiteChip_Click">
+                                    <StackPanel>
+                                        <Ellipse Width="6" Height="6" Fill="#F6F8FB" HorizontalAlignment="Left" Margin="0,0,0,4"/>
+                                        <TextBlock Text="GitHub" FontSize="10.5" FontWeight="SemiBold"/>
+                                        <TextBlock Text="github.com" Style="{StaticResource Micro}" FontSize="8.5"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource TileButton}" Margin="0,0,0,5" Tag="https://mail.google.com" Click="SiteChip_Click">
+                                    <StackPanel>
+                                        <Ellipse Width="6" Height="6" Fill="#7AB2FF" HorizontalAlignment="Left" Margin="0,0,0,4"/>
+                                        <TextBlock Text="Gmail" FontSize="10.5" FontWeight="SemiBold"/>
+                                        <TextBlock Text="mail.google.com" Style="{StaticResource Micro}" FontSize="8.5"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource TileButton}" Margin="0,0,5,0" Tag="https://twitch.tv" Click="SiteChip_Click">
+                                    <StackPanel>
+                                        <Ellipse Width="6" Height="6" Fill="#BCA6FF" HorizontalAlignment="Left" Margin="0,0,0,4"/>
+                                        <TextBlock Text="Twitch" FontSize="10.5" FontWeight="SemiBold"/>
+                                        <TextBlock Text="twitch.tv" Style="{StaticResource Micro}" FontSize="8.5"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource TileButton}" Margin="0,0,5,0" Tag="https://chatgpt.com" Click="SiteChip_Click">
+                                    <StackPanel>
+                                        <Ellipse Width="6" Height="6" Fill="#3BE3A6" HorizontalAlignment="Left" Margin="0,0,0,4"/>
+                                        <TextBlock Text="ChatGPT" FontSize="10.5" FontWeight="SemiBold"/>
+                                        <TextBlock Text="chatgpt.com" Style="{StaticResource Micro}" FontSize="8.5"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource TileButton}" Margin="0" Tag="https://x.com" Click="SiteChip_Click">
+                                    <StackPanel>
+                                        <Ellipse Width="6" Height="6" Fill="#9BA6B5" HorizontalAlignment="Left" Margin="0,0,0,4"/>
+                                        <TextBlock Text="X" FontSize="10.5" FontWeight="SemiBold"/>
+                                        <TextBlock Text="x.com" Style="{StaticResource Micro}" FontSize="8.5"/>
+                                    </StackPanel>
+                                </Button>
+                            </UniformGrid>
+                        </Grid>
+
+                        <!-- ================= CHAT ================= -->
+                        <Grid Visibility="{Binding SelectedPanel, Converter={StaticResource EnumMatch}, ConverterParameter=Chat}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <Grid Margin="0,0,0,5">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox Style="{StaticResource InputBox}" FontSize="10" Padding="7,4"
+                                         Text="{Binding ChatChannel, UpdateSourceTrigger=PropertyChanged}"
+                                         KeyDown="ChatChannel_KeyDown" ToolTip="Twitch channel"/>
+                                <TextBlock Text="Twitch channel…" Style="{StaticResource Caption}" FontSize="9.5" Margin="8,0,0,0" IsHitTestVisible="False"
+                                           Visibility="{Binding ChatChannel, Converter={StaticResource StringEmpty}}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding ChatState}" Style="{StaticResource Micro}" Margin="7,0"
+                                           Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center"/>
+                                <Button Grid.Column="2" Style="{StaticResource Pill}" Padding="9,4" FontSize="9.5"
+                                        Content="{Binding IsChatOn, Converter={StaticResource Glyph}, ConverterParameter='Stop:Connect'}"
+                                        Click="BtnToggleChat_Click"/>
+                            </Grid>
+
+                            <Border Grid.Row="1" Style="{StaticResource SunkenCard}" Padding="8">
+                                <Grid>
+                                    <ListBox Style="{StaticResource BareList}" ItemsSource="{Binding ChatLines}">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,1">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding User}" FontSize="9.5" FontWeight="SemiBold"
+                                                               Foreground="{StaticResource AccentBrush}" MaxWidth="82" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Grid.Column="1" Text="{Binding Text}" FontSize="9.5" Margin="6,0,0,0"
+                                                               TextWrapping="Wrap" Foreground="{StaticResource TextBrush}"/>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+
+                                    <TextBlock Text="Enter a public Twitch channel to read live chat" Style="{StaticResource Caption}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                                               Visibility="{Binding ChatLines.Count, Converter={StaticResource EmptyVis}}"/>
+                                </Grid>
+                            </Border>
+                        </Grid>
+
+                        <!-- ================= CALL ================= -->
+                        <Grid Visibility="{Binding SelectedPanel, Converter={StaticResource EnumMatch}, ConverterParameter=Call}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="1.1*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Border Style="{StaticResource Card}" Background="#28000000" Padding="10">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="6" Height="6" Fill="{Binding CallAccent}" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding CallState}" Style="{StaticResource Micro}" Foreground="{StaticResource TextDimBrush}"/>
+                                    </StackPanel>
+
+                                    <TextBlock Grid.Row="1" Text="{Binding CallElapsed}" FontSize="26" FontFamily="{StaticResource FontDisplay}"
+                                               FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+
+                                    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <Button Style="{StaticResource AccentPill}" Padding="10,4" FontSize="9.5"
+                                                Content="{Binding IsCallRunning, Converter={StaticResource Glyph}, ConverterParameter='End:Start'}"
+                                                Click="BtnToggleCall_Click"/>
+                                        <Button Style="{StaticResource Pill}" Content="Reset" Padding="8,4" FontSize="9.5" Margin="4,0,0,0" Click="BtnResetCall_Click"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <Border Grid.Column="1" Style="{StaticResource Card}" Background="#28000000" Margin="6,0,0,0" Padding="10">
+                                <StackPanel VerticalAlignment="Center">
+                                    <Grid>
+                                        <TextBlock Text="OUTPUT" Style="{StaticResource Micro}"/>
+                                        <TextBlock Text="{Binding Volume, StringFormat={}{0:F0}%}" Style="{StaticResource Micro}"
+                                                   HorizontalAlignment="Right" Foreground="{StaticResource TextDimBrush}"/>
+                                    </Grid>
+                                    <Slider Style="{StaticResource ModernSlider}" Minimum="0" Maximum="100" Value="{Binding Volume}" Margin="0,2,0,0"/>
+
+                                    <Button Style="{StaticResource Pill}" Margin="0,7,0,0" Padding="8,4" FontSize="9.5"
+                                            Content="{Binding IsMicMuted, Converter={StaticResource Glyph}, ConverterParameter='Unmute mic:Mute mic'}"
+                                            Click="BtnToggleMic_Click"/>
+
+                                    <TextBlock Text="AUDIO LEVEL" Style="{StaticResource Micro}" Margin="0,8,0,3"/>
+                                    <ProgressBar Value="{Binding AudioPeak}" Maximum="1" Height="4"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <!-- ================= DECK ================= -->
+                        <Grid Visibility="{Binding SelectedPanel, Converter={StaticResource EnumMatch}, ConverterParameter=Deck}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.2*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Border Style="{StaticResource Card}" Background="#28000000" Padding="10">
+                                <StackPanel VerticalAlignment="Center">
+                                    <Grid>
+                                        <TextBlock Text="PC DECK" Style="{StaticResource Micro}"/>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                            <Ellipse Width="6" Height="6" Margin="0,0,4,0"
+                                                     Fill="{Binding IsDeckOn, Converter={StaticResource BoolToBrush}, ConverterParameter='#3BE3A6:#67717F'}"/>
+                                            <TextBlock Text="{Binding DeckState}" Style="{StaticResource Micro}"/>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <Border Style="{StaticResource SunkenCard}" Padding="8" Margin="0,7,0,0">
+                                        <TextBlock Text="{Binding DeckServerUrl}" Style="{StaticResource Mono}" FontSize="10"
+                                                   Foreground="{StaticResource AccentBrush}" TextWrapping="Wrap"/>
+                                    </Border>
+
+                                    <TextBlock Text="{Binding DeckStateDetail}" Style="{StaticResource Caption}" FontSize="9.5" Margin="0,6,0,0"
+                                               TextWrapping="Wrap"/>
+
+                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                        <Button Style="{StaticResource Pill}" Padding="9,4" FontSize="9.5"
+                                                Content="{Binding IsDeckOn, Converter={StaticResource Glyph}, ConverterParameter='Turn off:Turn on'}"
+                                                Click="BtnToggleDeck_Click"/>
+                                        <Button Style="{StaticResource Pill}" Padding="9,4" FontSize="9.5" Margin="5,0,0,0" Content="Open" Click="BtnOpenDeck_Click"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="1" Style="{StaticResource Card}" Background="#28000000" Margin="6,0,0,0" Padding="10">
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="PHONE" Style="{StaticResource Micro}"/>
+                                    <TextBlock Text="Use your phone as a trackpad, media remote and launcher." Style="{StaticResource Caption}" FontSize="9.5"
+                                               TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                    <Border Style="{StaticResource DividerLine}" Margin="0,7"/>
+                                    <TextBlock Text="Open the address on the same Wi-Fi." Style="{StaticResource Caption}" FontSize="9.5" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <!-- ================= TILES ================= -->
+                        <Grid Visibility="{Binding SelectedPanel, Converter={StaticResource EnumMatch}, ConverterParameter=Tiles}">
+                            <UniformGrid Columns="4" Rows="2">
+                                <Border Style="{StaticResource Card}" Background="#28000000" Padding="6" Margin="0,0,4,4">
+                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                        <TextBlock Text="{Binding CurrentTime}" FontSize="15" FontFamily="{StaticResource FontDisplay}" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="CLOCK" Style="{StaticResource Micro}" FontSize="8" HorizontalAlignment="Center" Margin="0,2,0,0"/>
                                     </StackPanel>
                                 </Border>
-
-                                <Grid>
-                                    <TextBlock Text="Monitoring Antigravity &amp; Claude Code" Foreground="#6B7280" FontSize="10" VerticalAlignment="Center"/>
-                                    <TextBlock Text="{Binding Agent.LastActivity, StringFormat='{}Active {0:HH:mm:ss}'}" Foreground="#6B7280" FontSize="10" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                </Grid>
-                            </StackPanel>
-                        </Border>
+                                <Border Style="{StaticResource Card}" Background="#28000000" Padding="6" Margin="0,0,4,4">
+                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                        <TextBlock Text="{Binding Weather.Temperature}" FontSize="15" FontFamily="{StaticResource FontDisplay}" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="WEATHER" Style="{StaticResource Micro}" FontSize="8" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}" Background="#28000000" Padding="6" Margin="0,0,4,4">
+                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                        <TextBlock Text="{Binding Cpu, StringFormat={}{0}%}" FontSize="15" FontFamily="{StaticResource FontDisplay}" FontWeight="SemiBold" Foreground="{StaticResource BlueBrush}" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="CPU" Style="{StaticResource Micro}" FontSize="8" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}" Background="#28000000" Padding="6" Margin="0,0,0,4">
+                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                        <TextBlock Text="{Binding Ram, StringFormat={}{0}%}" FontSize="15" FontFamily="{StaticResource FontDisplay}" FontWeight="SemiBold" Foreground="{StaticResource PurpleBrush}" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="RAM" Style="{StaticResource Micro}" FontSize="8" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}" Background="#28000000" Padding="6" Margin="0,0,4,0">
+                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                        <TextBlock Text="{Binding Battery, StringFormat={}{0}%}" FontSize="15" FontFamily="{StaticResource FontDisplay}" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="BATTERY" Style="{StaticResource Micro}" FontSize="8" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}" Background="#28000000" Padding="6" Margin="0,0,4,0">
+                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                        <TextBlock Text="{Binding FormattedTimer}" FontSize="15" FontFamily="{StaticResource FontDisplay}" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="{Binding TimerLabel}" Style="{StaticResource Micro}" FontSize="8" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}" Background="#28000000" Padding="6" Margin="0,0,4,0">
+                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                        <TextBlock Text="{Binding PingMs, StringFormat={}{0}ms}" FontSize="14" FontFamily="{StaticResource FontDisplay}" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="PING" Style="{StaticResource Micro}" FontSize="8" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}" Background="#28000000" Padding="6">
+                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                        <TextBlock Text="{Binding Media.Title}" FontSize="9.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="76" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="MEDIA" Style="{StaticResource Micro}" FontSize="8" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                            </UniformGrid>
+                        </Grid>
                     </Grid>
                 </Grid>
             </Grid>
-        </Border>
+        </controls:IslandChrome>
     </Grid>
 </Window>

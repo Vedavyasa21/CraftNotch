@@ -30,8 +30,18 @@ decompiled/
 # Temporary scratch and generator files
 scratch/
 .system_generated/
+.freebuff/
 dump_*.ps1
 test_*.ps1
+
+# Craft Anything workspace / investigation artifacts
+capture/
+craft.json
+feed.json
+inbox/
+investigation.cany/
+reference/
+usage.json
 
 # Windows thumbnail & desktop caches
 Thumbs.db

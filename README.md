@@ -20,18 +20,37 @@ You don't need to install .NET or build anything! A pre-compiled, self-contained
 
 ## Features
 
-- **Dynamic Island & Hardware Notch Modes**: Toggle between a floating rounded pill and an anchored bezel notch with smooth cubic bezier fillets (`0.5523 * radius`).
-- **Media Controls & Live Audio Equalizer**: Real-time integration with Windows Media Transport Controls (Spotify, YouTube, browsers, media players) with live peak audio waveform bars.
-- **Volume & Microphone HUD**: Floating on-screen indicators for volume adjustment, mute toggles, Caps Lock, and Num Lock.
-- **System Telemetry & Weather**: Live CPU load, RAM usage, Battery & charging indicator, Network Ping latency, local weather, and date/time.
-- **Pomodoro Focus Timer**: Customizable work and break intervals with audio notifications and HUD completion chime.
-- **Quick File Shelf**: Interactive drag-and-drop dropzone for temporary file storage, click-to-open, and drag-out.
-- **Clipboard History**: Background clipboard change listener (`WM_CLIPBOARDUPDATE`) with one-click re-copying.
-- **AI Coding Agent Live Activity**: Real-time telemetry feed and webhook receiver (`POST /api/agent`) for local AI coding assistant sessions (Antigravity CLI, Claude Code).
-- **Mobile Companion Deck**: Built-in lightweight local web server (`http://127.0.0.1:48823/`) serving an interactive mobile deck (touchpad, media remote, volume slider, quick action buttons).
-- **Fullscreen & Game Detection**: Automatically slims down or hides during fullscreen exclusive games and maximized media playback.
-- **Pixel Virtual Pet**: Vector/pixel companion (Cat, Dog, Fox) with moods and animations.
-- **Preferences & System Tray Menu**: Complete customization of shapes, screen edge positioning, hotkeys (`Win + Alt + N`), and startup preferences.
+### Island
+- **Dynamic Island & hardware notch modes**, with top or bottom edge placement and left / centre / right alignment.
+- **Seven idle faces**: time, date, time + weather, battery, CPU + memory, pixel pet, or a completely clean dot.
+- **Hover to open** — the card expands under the pointer and tucks itself away when you leave. Click-through hit testing every 40 ms means the desktop underneath is never blocked.
+- **Game strip** — in fullscreen games the island collapses to a slim strip showing CPU, memory, ping and the clock (or hides entirely), and restores itself when you leave the game.
+- **HUD toasts** for volume, brightness, microphone, Caps / Num / Scroll Lock, clipboard, focus timer, reminders and charging.
+
+### Media
+- **Windows media controls (GSMTC)** for Spotify, YouTube, browsers and desktop players, with album art, artist, source app and a scrubber.
+- **Real peak meter** — the equalizer bars are driven by CoreAudio `IAudioMeterInformation`, not an animation.
+- **Shuffle and repeat**, plus in-card volume and mute.
+
+### Widgets
+- **Clock + weather + countdown** — Open-Meteo forecast, city, and days remaining until any date you set.
+- **System stats** — CPU and memory arc gauges, ping latency and uptime.
+- **Focus timer** — configurable focus / break Pomodoro with a progress ring, chime and automatic break switch.
+- **Sticky note** and a **to-do list**, both persisted between runs.
+
+### Daily tools
+- **Quick shelf** — drag files onto the island, open them, reveal them in Explorer, copy their path, or clear the lot.
+- **Clipboard history** — text and links, filters for all / text / links / pinned, per-item pinning and removal.
+- **App launcher** — searches your Start menu and launches apps with their real icons.
+- **Notification centre** — everything the island announced, click to copy, clear when you are done.
+- **Reminders** — one-off, daily, weekday or weekly, with quick 10 m / 30 m / 1 h scheduling and snooze.
+- **Quick controls** — volume, brightness, night light, microphone mute, PC lock, snip, screenshot and capture folder.
+- **Capture gallery** — opens your most recent screenshot and the folder it lives in.
+- **Phone deck** — a local HTTP server for your phone: trackpad, media remote, volume, mute, night light, lock and snip, with a live status feed.
+- **AI agent telemetry** — live activity from Antigravity, Claude Code, Codex or your own hooks through `POST /api/agent`.
+- **Preferences window** with appearance, focus, behaviour, phone deck and agent sections.
+
+> **Note on brightness & night light:** these are implemented as a display gamma ramp, so they dim and warm every monitor in software without needing hardware DDC support or administrator rights. They are restored when CraftNotch exits.
 
 ---
 
@@ -62,14 +81,18 @@ dotnet run --project src/CraftNotch -c Release
 ```
 CraftNotch/
 ├── src/CraftNotch/
+│   ├── Themes/
+│   │   └── DesignSystem.xaml        # Shared palette, typography and control styles
 │   ├── Controls/
 │   │   ├── NotchGeometryHelper.cs   # Bezier fillet curves
+│   │   ├── RingGauge.cs             # Arc gauges for CPU / memory / focus
 │   │   ├── VirtualPetControl.cs     # Animated pet companion
-│   │   └── WaveformVisualizer.cs    # Real-time audio waveform
+│   │   └── WaveformVisualizer.cs    # Live audio peak equalizer
 │   ├── Models/
 │   │   ├── AppSettings.cs           # User configuration model
-│   │   ├── IslandEnums.cs           # Mode, Shape, and Panel enumerations
-│   │   ├── MediaInfo.cs             # Playback status & metadata model
+│   │   ├── IslandEnums.cs           # Mode, shape, panel and filter enumerations
+│   │   ├── MediaInfo.cs             # Observable playback status & metadata
+│   │   ├── WidgetModels.cs          # Notices, reminders, to-dos, apps, captures
 │   │   ├── ClipboardItem.cs         # Clipboard entry model
 │   │   ├── ShelfItem.cs             # Drag-and-drop item model
 │   │   ├── WeatherInfo.cs           # Weather data model
@@ -77,18 +100,24 @@ CraftNotch/
 │   ├── Services/
 │   │   ├── Win32Helper.cs           # Window styling, click-through, and input
 │   │   ├── MediaService.cs          # Windows GSMTC playback manager
-│   │   ├── AudioService.cs          # CoreAudio MMDevice volume controller
+│   │   ├── AudioService.cs          # CoreAudio volume, mic mute and peak meter
+│   │   ├── BrightnessService.cs     # Gamma-ramp dimming and night light
 │   │   ├── SystemMonitorService.cs  # CPU, RAM, battery, ping, and lock keys
 │   │   ├── ClipboardService.cs      # Clipboard update format listener
 │   │   ├── WeatherService.cs        # Meteorological forecast fetcher
 │   │   ├── OcclusionService.cs      # Foreground fullscreen & game detector
 │   │   ├── DeckServerService.cs     # Mobile companion HTTP server
+│   │   ├── ReminderService.cs       # Persisted reminder scheduler
+│   │   ├── WidgetStoreService.cs    # To-do and sticky-note persistence
+│   │   ├── LauncherService.cs       # Start-menu index and launcher
+│   │   ├── NoticeCenterService.cs   # Notification history
+│   │   ├── CaptureGalleryService.cs # Recent screenshot index
 │   │   ├── SettingsService.cs       # JSON preferences & autostart registry
 │   │   ├── ScreenshotService.cs     # Screen snipping tool caller
 │   │   └── TrayService.cs           # Native system tray icon and menu
 │   ├── ViewModels/
 │   │   └── MainViewModel.cs         # Core MVVM orchestrator
-│   ├── MainWindow.xaml / .cs        # Layered hardware-accelerated notch window
+│   ├── MainWindow.xaml / .cs        # Layered island window
 │   ├── SettingsWindow.xaml / .cs    # Preferences dialog
 │   └── App.xaml / .cs               # WPF application lifecycle
 ├── .gitignore
@@ -102,7 +131,10 @@ CraftNotch/
 ## Keyboard Shortcuts & Quick Actions
 
 - `Win + Alt + N`: Toggle expanded / collapsed island
-- `Right-click on System Tray Icon`: Open preferences, switch shapes, or capture screenshot
+- `Win + Alt + S`: Snip an area of the screen
+- `Right-click on System Tray Icon`: shelf, clips, notices, shape, position, screenshot, phone deck, preferences and exit
+
+Phone deck endpoints (default port `48823`): `GET /api/status`, `GET /api/events`, `POST /api/mouse`, `POST /api/mouse/click`, `POST /api/media`, `POST /api/volume`, `POST /api/action`, `POST /api/agent`.
 
 ---
 

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows.Media.Imaging;
@@ -14,7 +14,11 @@ public class MediaService
     private GlobalSystemMediaTransportControlsSession? _currentSession;
 
     public event Action<MediaInfo>? MediaChanged;
-    public MediaInfo CurrentMedia { get; private set; } = new MediaInfo();
+    public MediaInfo CurrentMedia { get; private set; } = new();
+
+    public bool HasSession => _currentSession != null;
+    public bool IsShuffleEnabled => CurrentMedia.IsShuffleEnabled;
+    public string RepeatMode => CurrentMedia.RepeatMode;
 
     public async Task InitializeAsync()
     {
@@ -34,9 +38,7 @@ public class MediaService
     }
 
     private void OnCurrentSessionChanged(GlobalSystemMediaTransportControlsSessionManager sender, CurrentSessionChangedEventArgs args)
-    {
-        UpdateCurrentSession(sender.GetCurrentSession());
-    }
+        => UpdateCurrentSession(sender.GetCurrentSession());
 
     private void UpdateCurrentSession(GlobalSystemMediaTransportControlsSession? session)
     {
@@ -64,19 +66,13 @@ public class MediaService
     }
 
     private void OnMediaPropertiesChanged(GlobalSystemMediaTransportControlsSession sender, MediaPropertiesChangedEventArgs args)
-    {
-        _ = RefreshMediaInfoAsync();
-    }
+        => _ = RefreshMediaInfoAsync();
 
     private void OnPlaybackInfoChanged(GlobalSystemMediaTransportControlsSession sender, PlaybackInfoChangedEventArgs args)
-    {
-        _ = RefreshMediaInfoAsync();
-    }
+        => _ = RefreshMediaInfoAsync();
 
     private void OnTimelinePropertiesChanged(GlobalSystemMediaTransportControlsSession sender, TimelinePropertiesChangedEventArgs args)
-    {
-        _ = RefreshMediaInfoAsync();
-    }
+        => _ = RefreshMediaInfoAsync();
 
     public async Task RefreshMediaInfoAsync()
     {
@@ -94,9 +90,11 @@ public class MediaService
                 Artist = string.IsNullOrWhiteSpace(props?.Artist) ? "Unknown Artist" : props.Artist,
                 IsPlaying = playback?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing,
                 Position = timeline?.Position ?? TimeSpan.Zero,
-                Duration = (timeline?.EndTime ?? TimeSpan.FromSeconds(1)) == TimeSpan.Zero ? TimeSpan.FromSeconds(1) : (timeline?.EndTime ?? TimeSpan.FromSeconds(1)),
+                Duration = ResolveDuration(timeline),
                 SourceApp = _currentSession.SourceAppUserModelId ?? ""
             };
+
+            ReadPlaybackOptions(playback, info);
 
             if (props?.Thumbnail != null)
             {
@@ -124,28 +122,119 @@ public class MediaService
         }
     }
 
+    private static TimeSpan ResolveDuration(GlobalSystemMediaTransportControlsSessionTimelineProperties? timeline)
+    {
+        if (timeline == null) return TimeSpan.FromSeconds(1);
+
+        var end = timeline.EndTime;
+        var start = timeline.StartTime;
+
+        if (end <= TimeSpan.Zero) return TimeSpan.FromSeconds(1);
+        if (start > TimeSpan.Zero && end > start) return end - start;
+        return end;
+    }
+
+    /// <summary>Shuffle/repeat live on newer Windows builds only, so they are read and written reflectively.</summary>
+    private static void ReadPlaybackOptions(GlobalSystemMediaTransportControlsSessionPlaybackInfo? playback, MediaInfo info)
+    {
+        if (playback == null) return;
+        try
+        {
+            var shuffleProperty = playback.GetType().GetProperty("IsShuffleActive");
+            if (shuffleProperty?.GetValue(playback) is bool shuffle) info.IsShuffleEnabled = shuffle;
+
+            var repeatProperty = playback.GetType().GetProperty("AutoRepeatMode");
+            var value = repeatProperty?.GetValue(playback);
+            if (value != null)
+            {
+                info.RepeatMode = value.ToString() switch
+                {
+                    "Track" => "Track",
+                    "List" => "List",
+                    _ => "Off"
+                };
+            }
+        }
+        catch { }
+    }
+
+    public async Task<bool> ToggleShuffleAsync()
+    {
+        if (_currentSession == null) return false;
+        try
+        {
+            var next = !CurrentMedia.IsShuffleEnabled;
+            var method = _currentSession.GetType().GetMethod("TryChangeShuffleActiveAsync");
+            if (method != null)
+            {
+                var result = method.Invoke(_currentSession, new object[] { next });
+                if (result is Windows.Foundation.IAsyncOperation<bool> op)
+                {
+                    bool applied = await op;
+                    if (applied) CurrentMedia.IsShuffleEnabled = next;
+                    return applied;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[MediaService] Shuffle: {ex.Message}");
+        }
+
+        // Player does not expose shuffle: keep a local visual toggle.
+        CurrentMedia.IsShuffleEnabled = !CurrentMedia.IsShuffleEnabled;
+        return true;
+    }
+
+    public async Task<bool> CycleRepeatAsync()
+    {
+        if (_currentSession == null) return false;
+
+        string next = CurrentMedia.RepeatMode switch
+        {
+            "Off" => "Track",
+            "Track" => "List",
+            _ => "Off"
+        };
+
+        try
+        {
+            var method = _currentSession.GetType().GetMethod("TryChangeAutoRepeatModeAsync");
+            if (method != null)
+            {
+                var parameter = method.GetParameters()[0];
+                object value = Enum.Parse(parameter.ParameterType, next, true);
+                var result = method.Invoke(_currentSession, new[] { value });
+                if (result is Windows.Foundation.IAsyncOperation<bool> op)
+                {
+                    bool applied = await op;
+                    if (applied) CurrentMedia.RepeatMode = next;
+                    return applied;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[MediaService] Repeat: {ex.Message}");
+        }
+
+        CurrentMedia.RepeatMode = next;
+        return true;
+    }
+
     public async Task TogglePlayPauseAsync()
     {
-        if (_currentSession != null)
-        {
-            await _currentSession.TryTogglePlayPauseAsync();
-        }
+        if (_currentSession != null) await _currentSession.TryTogglePlayPauseAsync();
     }
 
     public async Task NextTrackAsync()
     {
-        if (_currentSession != null)
-        {
-            await _currentSession.TrySkipNextAsync();
-        }
+        if (_currentSession != null) await _currentSession.TrySkipNextAsync();
     }
 
     public async Task PreviousTrackAsync()
     {
-        if (_currentSession != null)
-        {
-            await _currentSession.TrySkipPreviousAsync();
-        }
+        if (_currentSession != null) await _currentSession.TrySkipPreviousAsync();
     }
 
     public void PlayPause() => _ = TogglePlayPauseAsync();
@@ -154,10 +243,20 @@ public class MediaService
 
     public async Task SeekAsync(double percentage)
     {
-        if (_currentSession != null && CurrentMedia.Duration.TotalSeconds > 0)
+        if (_currentSession == null || CurrentMedia.Duration.TotalSeconds <= 0) return;
+
+        var target = TimeSpan.FromTicks((long)(CurrentMedia.Duration.Ticks * (percentage / 100.0)));
+        try
         {
-            var targetTicks = (long)(CurrentMedia.Duration.Ticks * (percentage / 100.0));
-            await _currentSession.TryChangePlaybackPositionAsync(targetTicks);
+            await _currentSession.TryChangePlaybackPositionAsync(target.Ticks);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[MediaService] Seek: {ex.Message}");
+        }
+        finally
+        {
+            CurrentMedia.Position = target;
         }
     }
 }

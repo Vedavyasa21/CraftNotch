@@ -1,9 +1,25 @@
-﻿<Application x:Class="CraftNotch.App"
+<Application x:Class="CraftNotch.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:CraftNotch"
              ShutdownMode="OnMainWindowClose">
     <Application.Resources>
-         
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/DesignSystem.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+            <local:BoolToVisibilityInverseConverter x:Key="BoolToVisInv"/>
+            <local:EnumMatchConverter x:Key="EnumMatch"/>
+            <local:EnumToBoolConverter x:Key="EnumBool"/>
+            <local:StringEmptyToVisibilityConverter x:Key="StringEmpty"/>
+            <local:CountToVisibilityConverter x:Key="CountVis"/>
+            <local:CollectionEmptyConverter x:Key="EmptyVis"/>
+            <local:PlayPauseConverter x:Key="Glyph"/>
+            <local:BoolToBrushConverter x:Key="BoolToBrush"/>
+            <local:FileSizeConverter x:Key="FileSize"/>
+            <local:TimeAgoConverter x:Key="TimeAgo"/>
+        </ResourceDictionary>
     </Application.Resources>
 </Application>

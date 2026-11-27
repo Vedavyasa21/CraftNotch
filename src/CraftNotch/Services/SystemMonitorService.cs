@@ -1,10 +1,10 @@
 ﻿using System;
-using System.IO;
+using System.Diagnostics;
+using System.Linq;
 using System.Net.NetworkInformation;
 using System.Runtime.InteropServices.ComTypes;
 using System.Threading.Tasks;
 using System.Windows.Threading;
-using CraftNotch.Models;
 using Windows.System.Power;
 
 namespace CraftNotch.Services;
@@ -20,24 +20,35 @@ public class SystemMonitorService
     private bool _prevNumLock;
     private int _pingCounter;
 
+    private long _prevRxBytes;
+    private long _prevTxBytes;
+    private DateTime _prevNetSample = DateTime.MinValue;
+    private PerformanceCounterCategory? _gpuCategory;
+
     public int CpuPercentage { get; private set; }
+    public int GpuPercentage { get; private set; }
     public int RamPercentage { get; private set; }
     public int BatteryPercentage { get; private set; } = 100;
     public bool IsCharging { get; private set; }
     public bool HasBattery { get; private set; }
     public int PingMs { get; private set; } = 24;
     public string PingStatus { get; private set; } = "Good";
+    public string NetDownLabel { get; private set; } = "0 B/s";
+    public string NetUpLabel { get; private set; } = "0 B/s";
 
-    public event Action<int, int>? PerformanceUpdated;
+    public event Action<int, int, int>? PerformanceUpdated;
+    public event Action<string, string>? NetworkUpdated;
     public event Action<int, bool>? BatteryUpdated;
-    public event Action<string, bool>? LockKeyToggled; // keyName, isOn
+    public event Action<string, bool>? LockKeyToggled;
     public event Action<int, string>? PingUpdated;
 
     public SystemMonitorService()
     {
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        _timer.Tick += (s, e) => PollSystem();
+        _timer.Tick += (_, _) => PollSystem();
         InitCpuTimes();
+        SampleNetworkBytes();
+        try { _gpuCategory = new PerformanceCounterCategory("GPU Engine"); } catch { }
     }
 
     public void Start() => _timer.Start();
@@ -57,7 +68,6 @@ public class SystemMonitorService
 
     private void PollSystem()
     {
-        // 1. CPU Usage
         if (Win32Helper.GetSystemTimes(out var idle, out var kernel, out var user))
         {
             ulong idleTime = ToUInt64(idle);
@@ -79,16 +89,22 @@ public class SystemMonitorService
             _prevUserTime = userTime;
         }
 
-        // 2. RAM Usage
         var memStatus = new Win32Helper.MEMORYSTATUSEX { dwLength = (uint)System.Runtime.InteropServices.Marshal.SizeOf<Win32Helper.MEMORYSTATUSEX>() };
         if (Win32Helper.GlobalMemoryStatusEx(ref memStatus))
         {
             RamPercentage = (int)memStatus.dwMemoryLoad;
         }
 
-        PerformanceUpdated?.Invoke(CpuPercentage, RamPercentage);
+        // Light periodic GPU sample every 2s
+        if (_pingCounter % 2 == 0)
+        {
+            _ = Task.Run(SampleGpuAsync);
+        }
 
-        // 3. Battery & Power
+        PerformanceUpdated?.Invoke(CpuPercentage, GpuPercentage, RamPercentage);
+
+        SampleNetworkRates();
+
         try
         {
             var batteryStatus = PowerManager.BatteryStatus;
@@ -96,14 +112,13 @@ public class SystemMonitorService
             if (HasBattery)
             {
                 BatteryPercentage = PowerManager.RemainingChargePercent;
-                IsCharging = PowerManager.PowerSupplyStatus != PowerSupplyStatus.NotPresent && 
+                IsCharging = PowerManager.PowerSupplyStatus != PowerSupplyStatus.NotPresent &&
                              (batteryStatus == BatteryStatus.Charging || PowerManager.PowerSupplyStatus == PowerSupplyStatus.Adequate);
                 BatteryUpdated?.Invoke(BatteryPercentage, IsCharging);
             }
         }
         catch { }
 
-        // 4. Lock Keys
         bool caps = (Win32Helper.GetKeyState(Win32Helper.VK_CAPITAL) & 1) != 0;
         if (caps != _prevCapsLock)
         {
@@ -118,11 +133,76 @@ public class SystemMonitorService
             LockKeyToggled?.Invoke("Num Lock", num);
         }
 
-        // 5. Ping & Network latency check (every 5 seconds)
         if (++_pingCounter % 5 == 0)
         {
             _ = CheckPingAsync();
         }
+    }
+
+    private void SampleGpuAsync()
+    {
+        if (_gpuCategory == null) return;
+        try
+        {
+            var instances = _gpuCategory.GetInstanceNames()
+                .Where(n => n.Contains("engtype_3D", StringComparison.OrdinalIgnoreCase))
+                .Take(4)
+                .ToArray();
+            double total = 0;
+            foreach (var name in instances)
+            {
+                using var counter = new PerformanceCounter("GPU Engine", "Utilization Percentage", name);
+                total += counter.NextValue();
+            }
+            GpuPercentage = (int)Math.Clamp(Math.Round(total), 0, 100);
+        }
+        catch
+        {
+            _gpuCategory = null;
+        }
+    }
+
+    private (long rx, long tx) SampleNetworkBytes()
+    {
+        long rx = 0, tx = 0;
+        try
+        {
+            foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (nic.OperationalStatus != OperationalStatus.Up || nic.NetworkInterfaceType == NetworkInterfaceType.Loopback)
+                    continue;
+                var stats = nic.GetIPStatistics();
+                rx += stats.BytesReceived;
+                tx += stats.BytesSent;
+            }
+        }
+        catch { }
+        return (rx, tx);
+    }
+
+    private void SampleNetworkRates()
+    {
+        var (rx, tx) = SampleNetworkBytes();
+        var now = DateTime.UtcNow;
+        if (_prevNetSample != DateTime.MinValue)
+        {
+            double secs = Math.Max(0.25, (now - _prevNetSample).TotalSeconds);
+            double downRate = Math.Max(0, (rx - _prevRxBytes) / secs);
+            double upRate = Math.Max(0, (tx - _prevTxBytes) / secs);
+            NetDownLabel = FormatRate(downRate);
+            NetUpLabel = FormatRate(upRate);
+            NetworkUpdated?.Invoke(NetDownLabel, NetUpLabel);
+        }
+        _prevRxBytes = rx;
+        _prevTxBytes = tx;
+        _prevNetSample = now;
+    }
+
+    private static string FormatRate(double bytesPerSec)
+    {
+        if (bytesPerSec < 1024) return $"{(int)Math.Round(bytesPerSec)} B/s";
+        if (bytesPerSec < 1024 * 1024) return $"{bytesPerSec / 1024.0:F0} KB/s";
+        return $"{bytesPerSec / (1024.0 * 1024.0):F1} MB/s";
     }
 
     private async Task CheckPingAsync()
@@ -150,7 +230,5 @@ public class SystemMonitorService
     }
 
     private static ulong ToUInt64(FILETIME ft)
-    {
-        return ((ulong)(uint)ft.dwHighDateTime << 32) | (uint)ft.dwLowDateTime;
-    }
+        => ((ulong)(uint)ft.dwHighDateTime << 32) | (uint)ft.dwLowDateTime;
 }

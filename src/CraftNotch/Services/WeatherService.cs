@@ -9,20 +9,17 @@ namespace CraftNotch.Services;
 
 public class WeatherService : IDisposable
 {
-    private readonly HttpClient _http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(5) };
     private readonly DispatcherTimer _timer;
-    private WeatherInfo _currentWeather = new WeatherInfo();
+    private WeatherInfo _currentWeather = new();
 
     public WeatherInfo CurrentWeather => _currentWeather;
     public event EventHandler<WeatherInfo>? WeatherUpdated;
 
     public WeatherService()
     {
-        _timer = new DispatcherTimer
-        {
-            Interval = TimeSpan.FromMinutes(20)
-        };
-        _timer.Tick += (s, e) => _ = RefreshWeatherAsync();
+        _timer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(20) };
+        _timer.Tick += (_, _) => _ = RefreshWeatherAsync();
     }
 
     public void Start()
@@ -35,16 +32,14 @@ public class WeatherService : IDisposable
     {
         try
         {
-            // Fetch public zero-key weather using Open-Meteo
-            // Defaulting coordinates or fetching based on timezone offset
-            double lat = 28.61, lon = 77.20; // Default geographic center or fallback
+            double lat = 28.61, lon = 77.20;
             var offset = TimeZoneInfo.Local.BaseUtcOffset.TotalHours;
-            if (Math.Abs(offset - 5.5) < 0.1) { lat = 12.97; lon = 77.59; } // IST
-            else if (Math.Abs(offset - (-5)) < 0.1) { lat = 40.71; lon = -74.00; } // EST
-            else if (Math.Abs(offset - (-8)) < 0.1) { lat = 37.77; lon = -122.41; } // PST
-            else if (Math.Abs(offset - 0) < 0.1) { lat = 51.50; lon = -0.12; } // GMT
+            if (Math.Abs(offset - 5.5) < 0.1) { lat = 12.97; lon = 77.59; }
+            else if (Math.Abs(offset - (-5)) < 0.1) { lat = 40.71; lon = -74.00; }
+            else if (Math.Abs(offset - (-8)) < 0.1) { lat = 37.77; lon = -122.41; }
+            else if (Math.Abs(offset - 0) < 0.1) { lat = 51.50; lon = -0.12; }
 
-            string url = $"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,weather_code";
+            string url = $"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto";
             var json = await _http.GetStringAsync(url);
             using var doc = JsonDocument.Parse(json);
             var current = doc.RootElement.GetProperty("current");
@@ -52,9 +47,20 @@ public class WeatherService : IDisposable
             double temp = current.GetProperty("temperature_2m").GetDouble();
             int code = current.GetProperty("weather_code").GetInt32();
 
+            double high = temp + 2;
+            double low = temp - 5;
+            if (doc.RootElement.TryGetProperty("daily", out var daily))
+            {
+                if (daily.TryGetProperty("temperature_2m_max", out var maxArr) && maxArr.GetArrayLength() > 0)
+                    high = maxArr[0].GetDouble();
+                if (daily.TryGetProperty("temperature_2m_min", out var minArr) && minArr.GetArrayLength() > 0)
+                    low = minArr[0].GetDouble();
+            }
+
             var info = new WeatherInfo
             {
-                Temperature = $"{Math.Round(temp)}°C",
+                Temperature = $"{Math.Round(temp)}°",
+                HighLow = $"H {Math.Round(high)}° L {Math.Round(low)}°",
                 City = TimeZoneInfo.Local.StandardName.Replace("Standard Time", "").Trim()
             };
 
@@ -67,7 +73,7 @@ public class WeatherService : IDisposable
                 case 1:
                 case 2:
                 case 3:
-                    info.Condition = "Partly Cloudy";
+                    info.Condition = "Cloudy";
                     info.Icon = "⛅";
                     break;
                 case 45:
@@ -98,7 +104,7 @@ public class WeatherService : IDisposable
                 case 95:
                 case 96:
                 case 99:
-                    info.Condition = "Thunderstorm";
+                    info.Condition = "Storm";
                     info.Icon = "⛈️";
                     break;
                 default:
@@ -112,8 +118,7 @@ public class WeatherService : IDisposable
         }
         catch
         {
-            // Offline fallback
-            _currentWeather = new WeatherInfo { Temperature = "23°C", Condition = "Fair", Icon = "🌤️" };
+            _currentWeather = new WeatherInfo { Temperature = "24°", HighLow = "H 27° L 19°", Condition = "Fair", Icon = "🌤️" };
             WeatherUpdated?.Invoke(this, _currentWeather);
         }
     }

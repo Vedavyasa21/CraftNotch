@@ -44,7 +44,7 @@ public static class ScreenshotService
             string screenshotsDir = Path.Combine(pictures, "Screenshots");
             if (!Directory.Exists(screenshotsDir)) Directory.CreateDirectory(screenshotsDir);
 
-            string filename = $"ReNotch_{DateTime.Now:yyyyMMdd_HHmmss}.png";
+            string filename = $"CraftNotch_{DateTime.Now:yyyyMMdd_HHmmss}.png";
             string fullPath = Path.Combine(screenshotsDir, filename);
             bitmap.Save(fullPath, ImageFormat.Png);
 
