@@ -6,7 +6,7 @@
         xmlns:controls="clr-namespace:CraftNotch.Controls"
         mc:Ignorable="d"
         Title="CraftNotch"
-        Width="456" Height="280"
+        Width="480" Height="296"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
@@ -30,27 +30,28 @@
                 Fill="Black"
                 Stroke="#26FFFFFF"
                 StrokeThickness="1"
-                Flare="8">
+                Flare="8"
+                MouseLeftButtonUp="IslandContainer_MouseLeftButtonUp">
             <controls:IslandChrome.Effect>
-                <DropShadowEffect BlurRadius="16" Direction="270" ShadowDepth="2" Color="#000000" Opacity="0.85" RenderingBias="Quality"/>
+                <DropShadowEffect BlurRadius="18" Direction="270" ShadowDepth="3" Color="#000000" Opacity="0.88" RenderingBias="Quality"/>
             </controls:IslandChrome.Effect>
 
             <Grid>
-                <!-- Live liquid-glass backdrop layer -->
-                <Grid x:Name="GlassLayer" Visibility="Collapsed" IsHitTestVisible="False">
-                    <Image x:Name="GlassImage" Stretch="Fill">
+                <!-- Live liquid-glass backdrop layer (overscanned to eliminate blur edge darkening) -->
+                <Grid x:Name="GlassLayer" Visibility="Collapsed" IsHitTestVisible="False" ClipToBounds="True">
+                    <Image x:Name="GlassImage" Stretch="Fill" Margin="-22">
                         <Image.Effect>
-                            <BlurEffect Radius="18" RenderingBias="Performance"/>
+                            <BlurEffect Radius="20" RenderingBias="Performance"/>
                         </Image.Effect>
                     </Image>
                     <Border x:Name="GlassTint" Background="#5A06080D"/>
                     <!-- Liquid glass specular sheen -->
                     <Border>
                         <Border.Background>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="0.8,1">
-                                <GradientStop Color="#26FFFFFF" Offset="0"/>
-                                <GradientStop Color="#06FFFFFF" Offset="0.45"/>
-                                <GradientStop Color="#14FFFFFF" Offset="1"/>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0.85,1">
+                                <GradientStop Color="#2EFFFFFF" Offset="0"/>
+                                <GradientStop Color="#06FFFFFF" Offset="0.42"/>
+                                <GradientStop Color="#16FFFFFF" Offset="1"/>
                             </LinearGradientBrush>
                         </Border.Background>
                     </Border>
@@ -118,9 +119,9 @@
                 </Grid>
 
                 <!-- ============================================================
-                     COMPACT (NOW PLAYING, 36 DIP tall)
+                     COMPACT (NOW PLAYING, 38 DIP tall)
                      ============================================================ -->
-                <Grid Height="36" Margin="12,0" Visibility="{Binding Mode, Converter={StaticResource EnumMatch}, ConverterParameter=Compact}">
+                <Grid Height="38" Margin="13,0" Visibility="{Binding Mode, Converter={StaticResource EnumMatch}, ConverterParameter=Compact}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
@@ -162,7 +163,7 @@
                         <Path Style="{StaticResource VectorIcon}" Width="15" Height="15" Margin="0,0,12,0" Stroke="White"
                               Data="{StaticResource GeoVolume}"
                               Visibility="{Binding HudKindName, Converter={StaticResource EnumMatch}, ConverterParameter=Volume}"/>
-                        <ProgressBar Grid.Column="1" Value="{Binding HudProgress}" Maximum="100" Height="6"
+                        <ProgressBar Grid.Column="1" Value="{Binding HudProgress}" Maximum="100" Height="7"
                                      Background="#2EFFFFFF" Foreground="#F6F8FB"/>
                     </Grid>
 
@@ -210,7 +211,7 @@
                 <!-- ============================================================
                      EXPANDED CARD (400 DIP wide)
                      ============================================================ -->
-                <Grid Margin="14,4,14,10" Visibility="{Binding Mode, Converter={StaticResource EnumMatch}, ConverterParameter=Expanded}">
+                <Grid x:Name="ExpandedRoot" Margin="14,4,14,10" Visibility="{Binding Mode, Converter={StaticResource EnumMatch}, ConverterParameter=Expanded}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
@@ -328,7 +329,8 @@
                                     <Border Width="24" Height="24" CornerRadius="8" Background="{Binding Media.AccentBrush}"
                                             BorderBrush="#FF101218" BorderThickness="2"
                                             HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                                            ToolTip="{Binding Media.SourceLabel}">
+                                            ToolTip="{Binding Media.SourceLabel}"
+                                            Visibility="{Binding Media.SourceLabel, Converter={StaticResource StringEmpty}, ConverterParameter=inverse}">
                                         <TextBlock Text="{Binding Media.SourceInitial}" FontSize="10" FontWeight="Bold"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#0B0D12"/>
                                     </Border>
@@ -401,8 +403,14 @@
                             </StackPanel>
                         </Grid>
 
-                        <!-- ================= WIDGETS (Matches picture-1: 2x2 Grid + center Bell circle) ================= -->
+                        <!-- ================= WIDGETS (Matches picture-1: 2x2 Frosted Glass Grid + Pin + Center Bell) ================= -->
                         <Grid Visibility="{Binding SelectedPanel, Converter={StaticResource EnumMatch}, ConverterParameter=Widgets}">
+                            <Grid.Resources>
+                                <LinearGradientBrush x:Key="WidgetTileBg" StartPoint="0,0" EndPoint="0.4,1">
+                                    <GradientStop Color="#1BFFFFFF" Offset="0"/>
+                                    <GradientStop Color="#0DFFFFFF" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Grid.Resources>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="*"/>
@@ -413,7 +421,7 @@
                             </Grid.RowDefinitions>
 
                             <!-- Top-Left: Calendar + Week strip -->
-                            <Border Grid.Row="0" Grid.Column="0" Background="#28000000" BorderBrush="#1AFFFFFF" BorderThickness="1"
+                            <Border Grid.Row="0" Grid.Column="0" Background="{StaticResource WidgetTileBg}" BorderBrush="#24FFFFFF" BorderThickness="1"
                                     CornerRadius="14" Padding="10,7" Margin="0,0,4,4">
                                 <Grid>
                                     <Grid.RowDefinitions>
@@ -424,12 +432,17 @@
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding DayNumber}" FontSize="22" FontFamily="{StaticResource FontDisplay}" FontWeight="SemiBold"/>
                                             <StackPanel Margin="6,0,0,0" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding DayOfWeekShort}" FontSize="8.5" FontWeight="SemiBold" Foreground="{StaticResource TextDimBrush}"/>
-                                                <TextBlock Text="{Binding MonthShort}" FontSize="8.5" Foreground="{StaticResource TextFaintBrush}"/>
+                                                <TextBlock Text="{Binding DayOfWeekShort}" FontSize="8.5" FontWeight="SemiBold" Foreground="#DCE3EE"/>
+                                                <TextBlock Text="{Binding MonthShort}" FontSize="8.5" Foreground="#8C99AD"/>
                                             </StackPanel>
                                         </StackPanel>
-                                        <TextBlock Text="{Binding IsoWeekLabel}" FontSize="9" Foreground="{StaticResource TextFaintBrush}"
-                                                   HorizontalAlignment="Right" VerticalAlignment="Top"/>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                            <TextBlock Text="{Binding IsoWeekLabel}" FontSize="8.5" Foreground="#8C99AD" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                            <Button Style="{StaticResource GhostButton}" Width="16" Height="16" Padding="0" Tag="Calendar" Click="PinWidget_Click" ToolTip="Place Calendar on home screen">
+                                                <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoPin}" Width="9" Height="9"
+                                                      Stroke="{Binding IsCalendarWidgetPinned, Converter={StaticResource BoolToBrush}, ConverterParameter='#3BE3A6:#788496'}"/>
+                                            </Button>
+                                        </StackPanel>
                                     </Grid>
 
                                     <ItemsControl Grid.Row="1" ItemsSource="{Binding WeekDays}" VerticalAlignment="Bottom">
@@ -441,10 +454,10 @@
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <Border CornerRadius="6" Padding="0,1" HorizontalAlignment="Center" Width="21"
-                                                        Background="{Binding IsToday, Converter={StaticResource BoolToBrush}, ConverterParameter='#40FFFFFF:#00000000'}">
+                                                        Background="{Binding IsToday, Converter={StaticResource BoolToBrush}, ConverterParameter='#42FFFFFF:#00000000'}">
                                                     <StackPanel HorizontalAlignment="Center">
                                                         <TextBlock Text="{Binding DayLetter}" FontSize="7.5" FontWeight="SemiBold"
-                                                                   HorizontalAlignment="Center" Foreground="{StaticResource TextFaintBrush}"/>
+                                                                   HorizontalAlignment="Center" Foreground="#8C99AD"/>
                                                         <TextBlock Text="{Binding DayNumber}" FontSize="8.5" FontWeight="SemiBold"
                                                                    HorizontalAlignment="Center" Foreground="{StaticResource TextBrush}"/>
                                                     </StackPanel>
@@ -456,34 +469,42 @@
                             </Border>
 
                             <!-- Top-Right: Focus timer -->
-                            <Border Grid.Row="0" Grid.Column="1" Background="#28000000" BorderBrush="#1AFFFFFF" BorderThickness="1"
+                            <Border Grid.Row="0" Grid.Column="1" Background="{StaticResource WidgetTileBg}" BorderBrush="#24FFFFFF" BorderThickness="1"
                                     CornerRadius="14" Padding="10,7" Margin="4,0,0,4">
-                                <Grid VerticalAlignment="Center">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <controls:RingGauge Width="48" Height="48" StrokeThickness="3" Value="{Binding TimerProgress}"
-                                                        Label="{Binding FormattedTimer}" LabelSize="9.5"
-                                                        GaugeBrush="White" TrackBrush="#28FFFFFF"/>
-                                    <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
-                                        <TextBlock Text="Focus timer" FontSize="11" FontWeight="SemiBold"/>
-                                        <TextBlock Text="{Binding FocusSummary}" FontSize="9" Foreground="{StaticResource TextDimBrush}" Margin="0,1,0,5"/>
-                                        <StackPanel Orientation="Horizontal">
-                                            <Button Style="{StaticResource RoundIconButton}" Width="24" Height="24" Background="White"
-                                                    Click="BtnPomodoro_Click" ToolTip="Start / Pause">
-                                                <Path Data="{Binding IsTimerRunning, Converter={StaticResource Glyph}, ConverterParameter='M6 4h4v16H6zM14 4h4v16h-4z:M6 4l14 8-14 8z'}"
-                                                      Fill="#0B0D12" Stretch="Uniform" Width="9" Height="9"/>
-                                            </Button>
-                                            <Button Style="{StaticResource Pill}" Padding="7,2" FontSize="10" Margin="6,0,4,0" Content="-" Click="BtnFocusMinus_Click"/>
-                                            <Button Style="{StaticResource Pill}" Padding="7,2" FontSize="10" Content="+" Click="BtnFocusPlus_Click"/>
+                                <Grid>
+                                    <Button Style="{StaticResource GhostButton}" Width="16" Height="16" Padding="0" Tag="Focus"
+                                            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-1,-1,0"
+                                            Click="PinWidget_Click" ToolTip="Place Focus timer on home screen">
+                                        <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoPin}" Width="9" Height="9"
+                                              Stroke="{Binding IsFocusWidgetPinned, Converter={StaticResource BoolToBrush}, ConverterParameter='#3BE3A6:#788496'}"/>
+                                    </Button>
+                                    <Grid VerticalAlignment="Center">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <controls:RingGauge Width="48" Height="48" StrokeThickness="3" Value="{Binding TimerProgress}"
+                                                            Label="{Binding FormattedTimer}" LabelSize="9.5"
+                                                            GaugeBrush="White" TrackBrush="#28FFFFFF"/>
+                                        <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="Focus timer" FontSize="11" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding FocusSummary}" FontSize="9" Foreground="#98A4B8" Margin="0,1,0,5"/>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button Style="{StaticResource RoundIconButton}" Width="24" Height="24" Background="White"
+                                                        Click="BtnPomodoro_Click" ToolTip="Start / Pause">
+                                                    <Path Data="{Binding IsTimerRunning, Converter={StaticResource Glyph}, ConverterParameter='M6 4h4v16H6zM14 4h4v16h-4z:M6 4l14 8-14 8z'}"
+                                                          Fill="#0B0D12" Stretch="Uniform" Width="9" Height="9"/>
+                                                </Button>
+                                                <Button Style="{StaticResource Pill}" Padding="7,2" FontSize="10" Margin="6,0,4,0" Content="-" Click="BtnFocusMinus_Click"/>
+                                                <Button Style="{StaticResource Pill}" Padding="7,2" FontSize="10" Content="+" Click="BtnFocusPlus_Click"/>
+                                            </StackPanel>
                                         </StackPanel>
-                                    </StackPanel>
+                                    </Grid>
                                 </Grid>
                             </Border>
 
                             <!-- Bottom-Left: Weather -->
-                            <Border Grid.Row="1" Grid.Column="0" Background="#28000000" BorderBrush="#1AFFFFFF" BorderThickness="1"
+                            <Border Grid.Row="1" Grid.Column="0" Background="{StaticResource WidgetTileBg}" BorderBrush="#24FFFFFF" BorderThickness="1"
                                     CornerRadius="14" Padding="11,8" Margin="0,4,4,0">
                                 <Grid>
                                     <Grid.RowDefinitions>
@@ -492,18 +513,24 @@
                                     </Grid.RowDefinitions>
                                     <Grid>
                                         <TextBlock Text="{Binding Weather.Temperature}" FontSize="22" FontFamily="{StaticResource FontDisplay}" FontWeight="SemiBold"/>
-                                        <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoCloudSun}" Width="18" Height="18"
-                                              HorizontalAlignment="Right" VerticalAlignment="Top" Stroke="#E6FFFFFF"/>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                            <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoCloudSun}" Width="18" Height="18"
+                                                  Stroke="#E6FFFFFF" Margin="0,0,4,0"/>
+                                            <Button Style="{StaticResource GhostButton}" Width="16" Height="16" Padding="0" Tag="Weather" Click="PinWidget_Click" ToolTip="Place Weather on home screen">
+                                                <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoPin}" Width="9" Height="9"
+                                                      Stroke="{Binding IsWeatherWidgetPinned, Converter={StaticResource BoolToBrush}, ConverterParameter='#3BE3A6:#788496'}"/>
+                                            </Button>
+                                        </StackPanel>
                                     </Grid>
                                     <Grid Grid.Row="1">
-                                        <TextBlock Text="{Binding Weather.Condition}" FontSize="9.5" Foreground="{StaticResource TextDimBrush}" HorizontalAlignment="Left"/>
-                                        <TextBlock Text="{Binding Weather.HighLow}" FontSize="9.5" Foreground="{StaticResource TextDimBrush}" HorizontalAlignment="Right"/>
+                                        <TextBlock Text="{Binding Weather.Condition}" FontSize="9.5" Foreground="#B4C0D2" HorizontalAlignment="Left"/>
+                                        <TextBlock Text="{Binding Weather.HighLow}" FontSize="9.5" Foreground="#B4C0D2" HorizontalAlignment="Right"/>
                                     </Grid>
                                 </Grid>
                             </Border>
 
                             <!-- Bottom-Right: CPU / GPU / RAM sparklines + Network rates -->
-                            <Border Grid.Row="1" Grid.Column="1" Background="#28000000" BorderBrush="#1AFFFFFF" BorderThickness="1"
+                            <Border Grid.Row="1" Grid.Column="1" Background="{StaticResource WidgetTileBg}" BorderBrush="#24FFFFFF" BorderThickness="1"
                                     CornerRadius="14" Padding="10,7" Margin="4,4,0,0">
                                 <Grid>
                                     <Grid.RowDefinitions>
@@ -518,7 +545,7 @@
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="32"/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Text="CPU" FontSize="8.5" Foreground="{StaticResource TextDimBrush}"/>
+                                            <TextBlock Text="CPU" FontSize="8.5" Foreground="#98A4B8"/>
                                             <controls:SparklineGraph Grid.Column="1" Value="{Binding Cpu}" LineBrush="White" Height="10" Margin="4,0"/>
                                             <TextBlock Grid.Column="2" Text="{Binding Cpu, StringFormat={}{0}%}" Style="{StaticResource Mono}" FontSize="8.5" HorizontalAlignment="Right"/>
                                         </Grid>
@@ -528,7 +555,7 @@
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="32"/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Text="GPU" FontSize="8.5" Foreground="{StaticResource TextDimBrush}"/>
+                                            <TextBlock Text="GPU" FontSize="8.5" Foreground="#98A4B8"/>
                                             <controls:SparklineGraph Grid.Column="1" Value="{Binding Gpu}" LineBrush="{StaticResource PurpleBrush}" Height="10" Margin="4,0"/>
                                             <TextBlock Grid.Column="2" Text="{Binding Gpu, StringFormat={}{0}%}" Style="{StaticResource Mono}" FontSize="8.5" HorizontalAlignment="Right"/>
                                         </Grid>
@@ -538,16 +565,28 @@
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="32"/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Text="RAM" FontSize="8.5" Foreground="{StaticResource TextDimBrush}"/>
+                                            <TextBlock Text="RAM" FontSize="8.5" Foreground="#98A4B8"/>
                                             <controls:SparklineGraph Grid.Column="1" Value="{Binding Ram}" LineBrush="{StaticResource AmberBrush}" Height="10" Margin="4,0"/>
                                             <TextBlock Grid.Column="2" Text="{Binding Ram, StringFormat={}{0}%}" Style="{StaticResource Mono}" FontSize="8.5" HorizontalAlignment="Right"/>
                                         </Grid>
                                     </StackPanel>
 
-                                    <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,3,0,0">
-                                        <TextBlock Text="{Binding NetDownLabel, StringFormat={}↓ {0}}" Style="{StaticResource Mono}" FontSize="8.5" Foreground="{StaticResource TextDimBrush}"/>
-                                        <TextBlock Text="{Binding NetUpLabel, StringFormat={}↑ {0}}" Style="{StaticResource Mono}" FontSize="8.5" Foreground="{StaticResource TextDimBrush}" Margin="12,0,0,0"/>
-                                    </StackPanel>
+                                    <Grid Grid.Row="1" Margin="0,3,0,0">
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                                            <TextBlock Text="{Binding NetDownLabel, StringFormat={}↓ {0}}" Style="{StaticResource Mono}" FontSize="8.5" Foreground="#98A4B8"/>
+                                            <TextBlock Text="{Binding NetUpLabel, StringFormat={}↑ {0}}" Style="{StaticResource Mono}" FontSize="8.5" Foreground="#98A4B8" Margin="12,0,0,0"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                            <Button Style="{StaticResource GhostButton}" Width="16" Height="16" Padding="0" Tag="Clock" Click="PinWidget_Click" ToolTip="Place Clock on home screen" Margin="0,0,2,0">
+                                                <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoClock}" Width="9" Height="9"
+                                                      Stroke="{Binding IsClockWidgetPinned, Converter={StaticResource BoolToBrush}, ConverterParameter='#3BE3A6:#788496'}"/>
+                                            </Button>
+                                            <Button Style="{StaticResource GhostButton}" Width="16" Height="16" Padding="0" Tag="Stats" Click="PinWidget_Click" ToolTip="Place Stats on home screen">
+                                                <Path Style="{StaticResource VectorIcon}" Data="{StaticResource GeoPin}" Width="9" Height="9"
+                                                      Stroke="{Binding IsStatsWidgetPinned, Converter={StaticResource BoolToBrush}, ConverterParameter='#3BE3A6:#788496'}"/>
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
                                 </Grid>
                             </Border>
 

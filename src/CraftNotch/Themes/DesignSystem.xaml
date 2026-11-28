@@ -334,8 +334,8 @@
                         <Viewbox x:Name="icon" Width="15" Height="15" VerticalAlignment="Center" Margin="0,-4,0,0" Opacity="0.4">
                             <ContentPresenter/>
                         </Viewbox>
-                        <Rectangle x:Name="dot" Width="2.6" Height="2.6" RadiusX="0.6" RadiusY="0.6"
-                                   Fill="{StaticResource AccentBrush}" VerticalAlignment="Bottom" Margin="0,0,0,3"
+                        <Rectangle x:Name="dot" Width="3" Height="3" RadiusX="1.2" RadiusY="1.2"
+                                   Fill="#FFFFFF" VerticalAlignment="Bottom" Margin="0,0,0,1"
                                    Visibility="Collapsed"/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -386,11 +386,11 @@
 
     <!-- Filter chip (string content only) -->
     <Style x:Key="FilterChip" TargetType="RadioButton" BasedOn="{StaticResource TabChip}">
-        <Setter Property="FontSize" Value="9.5"/>
+        <Setter Property="FontSize" Value="10"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="bd" Background="{StaticResource RaiseBrush}" CornerRadius="7" Padding="8,4" Margin="0,0,4,0">
+                    <Border x:Name="bd" Background="#16FFFFFF" CornerRadius="12" Padding="11,4" Margin="0,0,5,0">
                         <TextBlock x:Name="txt" Text="{TemplateBinding Content}"
                                    Foreground="{TemplateBinding Foreground}"
                                    FontSize="{TemplateBinding FontSize}" FontWeight="SemiBold"
@@ -398,6 +398,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="bd" Property="Background" Value="#24FFFFFF"/>
                             <Setter TargetName="txt" Property="Foreground" Value="{StaticResource TextBrush}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">

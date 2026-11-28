@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace CraftNotch.Models;
 
@@ -34,4 +35,21 @@ public class AppSettings
     public bool NightLight { get; set; }
     public bool LiveWallpaperEnabled { get; set; }
     public string LiveWallpaperPath { get; set; } = "";
+    public bool TaskbarEnabled { get; set; } = true;
+    public bool TaskbarHideOverMaximized { get; set; } = true;
+    public bool TaskbarShowAllTrayIcons { get; set; }
+    public bool HideWindowsTaskbar { get; set; }
+    public List<string> PinnedTaskbarApps { get; set; } = new();
+    public bool WidgetClockEnabled { get; set; } = true;
+    public bool WidgetCalendarEnabled { get; set; }
+    public bool WidgetWeatherEnabled { get; set; }
+    public bool WidgetFocusEnabled { get; set; }
+    public bool WidgetStatsEnabled { get; set; }
+    public Dictionary<string, DesktopWidgetPos> WidgetPositions { get; set; } = new();
+}
+
+public sealed class DesktopWidgetPos
+{
+    public double Left { get; set; }
+    public double Top { get; set; }
 }

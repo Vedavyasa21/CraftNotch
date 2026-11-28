@@ -92,7 +92,14 @@
         </Style>
     </Window.Resources>
 
-    <Border Background="#F50B0E16" CornerRadius="16" BorderBrush="#24FFFFFF" BorderThickness="1">
+    <Border CornerRadius="16" BorderBrush="#24FFFFFF" BorderThickness="1">
+        <Border.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#F60A1120" Offset="0"/>
+                <GradientStop Color="#F60B0E17" Offset="0.5"/>
+                <GradientStop Color="#F6090B11" Offset="1"/>
+            </LinearGradientBrush>
+        </Border.Background>
         <Border.Effect>
             <DropShadowEffect BlurRadius="36" ShadowDepth="10" Opacity="0.72" Color="Black"/>
         </Border.Effect>
@@ -101,7 +108,6 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="40"/>
                 <RowDefinition Height="*"/>
-                <RowDefinition Height="52"/>
             </Grid.RowDefinitions>
 
             <!-- Top bar (drag region) -->
@@ -157,10 +163,16 @@
                             <StackPanel>
                                 <RadioButton x:Name="NavGeneral" Style="{StaticResource SidebarNavItem}" GroupName="SettingsNav"
                                              Content="General" Tag="{StaticResource GeoClock}" Click="Nav_Click"/>
+                                <RadioButton x:Name="NavAccessibility" Style="{StaticResource SidebarNavItem}" GroupName="SettingsNav"
+                                             Content="Accessibility" Tag="{StaticResource GeoCheck}" Click="Nav_Click"/>
                                 <RadioButton x:Name="NavAppearance" Style="{StaticResource SidebarNavItem}" GroupName="SettingsNav"
                                              Content="Appearance" Tag="{StaticResource GeoPalette}" IsChecked="True" Click="Nav_Click"/>
                                 <RadioButton x:Name="NavIsland" Style="{StaticResource SidebarNavItem}" GroupName="SettingsNav"
                                              Content="Island" Tag="{StaticResource GeoFolder}" Click="Nav_Click"/>
+                                <RadioButton x:Name="NavTaskbar" Style="{StaticResource SidebarNavItem}" GroupName="SettingsNav"
+                                             Content="Taskbar" Tag="{StaticResource GeoGlobe}" Click="Nav_Click"/>
+                                <RadioButton x:Name="NavPanels" Style="{StaticResource SidebarNavItem}" GroupName="SettingsNav"
+                                             Content="Panels" Tag="{StaticResource GeoClipboard}" Click="Nav_Click"/>
                                 <RadioButton x:Name="NavWidgets" Style="{StaticResource SidebarNavItem}" GroupName="SettingsNav"
                                              Content="Widgets" Tag="{StaticResource GeoZap}" Click="Nav_Click"/>
                                 <RadioButton x:Name="NavWallpaper" Style="{StaticResource SidebarNavItem}" GroupName="SettingsNav"
@@ -273,59 +285,98 @@
                                             </Grid>
                                         </Border>
 
-                                        <!-- Open Card Preview -->
+                                        <!-- Open Card Preview (matches picture-4) -->
                                         <Border x:Name="PreviewOpen" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                Width="360" Height="108" CornerRadius="22" Background="#E6101420"
-                                                BorderBrush="#38FFFFFF" BorderThickness="1">
+                                                Width="366" Height="112" CornerRadius="22" Background="#E6101420"
+                                                BorderBrush="#38FFFFFF" BorderThickness="1" ClipToBounds="True">
                                             <Border.Effect>
                                                 <DropShadowEffect BlurRadius="22" ShadowDepth="6" Opacity="0.55" Color="Black"/>
                                             </Border.Effect>
-                                            <Grid Margin="14,10">
-                                                <Grid.RowDefinitions>
-                                                    <RowDefinition Height="Auto"/>
-                                                    <RowDefinition Height="*"/>
-                                                    <RowDefinition Height="Auto"/>
-                                                </Grid.RowDefinitions>
-                                                <!-- Fake tab strip -->
-                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Opacity="0.72">
-                                                    <Path Style="{StaticResource VectorIcon}" Width="10" Height="10" Margin="5,0" Data="{StaticResource GeoHeadphones}"/>
-                                                    <Path Style="{StaticResource VectorIcon}" Width="10" Height="10" Margin="5,0" Data="{StaticResource GeoGlobe}"/>
-                                                    <Path Style="{StaticResource VectorIcon}" Width="10" Height="10" Margin="5,0" Data="{StaticResource GeoBell}"/>
-                                                    <Path Style="{StaticResource VectorIcon}" Width="10" Height="10" Margin="5,0" Data="{StaticResource GeoFolder}"/>
-                                                    <Path Style="{StaticResource VectorIcon}" Width="10" Height="10" Margin="5,0" Data="{StaticResource GeoClipboard}"/>
-                                                </StackPanel>
-                                                <!-- Fake player body -->
-                                                <Grid Grid.Row="1" Margin="0,6,0,4">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="42"/>
-                                                        <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    <Border Width="40" Height="40" CornerRadius="10" HorizontalAlignment="Left">
-                                                        <Border.Background>
-                                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                                                <GradientStop Color="#FF7B54" Offset="0"/>
-                                                                <GradientStop Color="#D82B6B" Offset="1"/>
-                                                            </LinearGradientBrush>
-                                                        </Border.Background>
-                                                    </Border>
-                                                    <StackPanel Grid.Column="1" Margin="8,0" VerticalAlignment="Center">
-                                                        <TextBlock Text="Neon Harbor" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                                        <TextBlock Text="Kavi Rao" FontSize="10" Foreground="#B8C4D4"/>
-                                                    </StackPanel>
-                                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                                        <Path Style="{StaticResource VectorIcon}" Width="11" Height="11" Fill="White" StrokeThickness="0" Data="{StaticResource GeoPrev}" Margin="4,0"/>
-                                                        <Path Style="{StaticResource VectorIcon}" Width="12" Height="12" Fill="White" StrokeThickness="0" Data="{StaticResource GeoPause}" Margin="6,0"/>
-                                                        <Path Style="{StaticResource VectorIcon}" Width="11" Height="11" Fill="White" StrokeThickness="0" Data="{StaticResource GeoNext}" Margin="4,0"/>
-                                                    </StackPanel>
-                                                </Grid>
-                                                <!-- Fake wave bar -->
-                                                <Grid Grid.Row="2">
-                                                    <TextBlock Text="1:06" FontSize="8.5" Foreground="#94A3B8" HorizontalAlignment="Left"/>
-                                                    <Border Height="3" Width="210" CornerRadius="1.5" Background="#36FFFFFF" VerticalAlignment="Center">
-                                                        <Border Height="3" Width="95" CornerRadius="1.5" Background="#FF7F73" HorizontalAlignment="Left"/>
-                                                    </Border>
-                                                    <TextBlock Text="-2:27" FontSize="8.5" Foreground="#94A3B8" HorizontalAlignment="Right"/>
+                                            <Grid>
+                                                <!-- Album ambient gradient glow inside preview -->
+                                                <Border Opacity="0.58" IsHitTestVisible="False">
+                                                    <Border.Background>
+                                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                            <GradientStop Color="#9E2D24" Offset="0"/>
+                                                            <GradientStop Color="#741E49" Offset="0.55"/>
+                                                            <GradientStop Color="#2B142C" Offset="1"/>
+                                                        </LinearGradientBrush>
+                                                    </Border.Background>
+                                                </Border>
+
+                                                <Grid Margin="14,8">
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="Auto"/>
+                                                        <RowDefinition Height="*"/>
+                                                        <RowDefinition Height="Auto"/>
+                                                    </Grid.RowDefinitions>
+                                                    <!-- Tab strip + palette pill -->
+                                                    <Grid>
+                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Opacity="0.72">
+                                                            <Path Style="{StaticResource VectorIcon}" Width="10" Height="10" Margin="5,0" Data="{StaticResource GeoHeadphones}" Stroke="White"/>
+                                                            <Path Style="{StaticResource VectorIcon}" Width="10" Height="10" Margin="5,0" Data="{StaticResource GeoGlobe}"/>
+                                                            <Path Style="{StaticResource VectorIcon}" Width="10" Height="10" Margin="5,0" Data="{StaticResource GeoBell}"/>
+                                                            <Path Style="{StaticResource VectorIcon}" Width="10" Height="10" Margin="5,0" Data="{StaticResource GeoFolder}"/>
+                                                            <Path Style="{StaticResource VectorIcon}" Width="10" Height="10" Margin="5,0" Data="{StaticResource GeoClipboard}"/>
+                                                        </StackPanel>
+                                                        <Border Width="18" Height="18" CornerRadius="6" Background="#22FFFFFF" BorderBrush="#34FFFFFF" BorderThickness="1" HorizontalAlignment="Right">
+                                                            <Path Style="{StaticResource VectorIcon}" Width="9" Height="9" Data="{StaticResource GeoPalette}" Stroke="White"/>
+                                                        </Border>
+                                                    </Grid>
+                                                    <!-- Player body -->
+                                                    <Grid Grid.Row="1" Margin="0,4,0,2">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="46"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Grid Width="44" Height="44" HorizontalAlignment="Left">
+                                                            <Border Width="42" Height="42" CornerRadius="10" HorizontalAlignment="Left" VerticalAlignment="Top">
+                                                                <Border.Background>
+                                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                                        <GradientStop Color="#FF7B54" Offset="0"/>
+                                                                        <GradientStop Color="#D82B6B" Offset="1"/>
+                                                                    </LinearGradientBrush>
+                                                                </Border.Background>
+                                                            </Border>
+                                                            <Border Width="15" Height="15" CornerRadius="5" Background="#FF6E66" BorderBrush="#FF101218" BorderThickness="1.5"
+                                                                    HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                                                                <TextBlock Text="♫" FontSize="8" FontWeight="Bold" Foreground="#0B0D12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                            </Border>
+                                                        </Grid>
+                                                        <StackPanel Grid.Column="1" Margin="8,0" VerticalAlignment="Center">
+                                                            <TextBlock Text="Neon Harbor" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                                            <TextBlock Text="Kavi Rao" FontSize="10" Foreground="#F39C8E"/>
+                                                        </StackPanel>
+                                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <Path Style="{StaticResource VectorIcon}" Width="11" Height="11" Fill="White" StrokeThickness="0" Data="{StaticResource GeoPrev}" Margin="4,0"/>
+                                                            <Path Style="{StaticResource VectorIcon}" Width="12" Height="12" Fill="White" StrokeThickness="0" Data="{StaticResource GeoPause}" Margin="6,0"/>
+                                                            <Path Style="{StaticResource VectorIcon}" Width="11" Height="11" Fill="White" StrokeThickness="0" Data="{StaticResource GeoNext}" Margin="4,0"/>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                    <!-- Wavy squiggle preview + time/volume -->
+                                                    <Grid Grid.Row="2">
+                                                        <Grid.RowDefinitions>
+                                                            <RowDefinition Height="12"/>
+                                                            <RowDefinition Height="Auto"/>
+                                                        </Grid.RowDefinitions>
+                                                        <Grid>
+                                                            <Line X1="115" Y1="6" X2="336" Y2="6" Stroke="#38FFFFFF" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                                            <Path Data="M 0,6 Q 7,2 14,6 T 28,6 T 42,6 T 56,6 T 70,6 T 84,6 T 98,6 T 112,6"
+                                                                  Stroke="#FF726B" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                                            <Rectangle Width="2.5" Height="9" RadiusX="1.2" RadiusY="1.2" Fill="White" HorizontalAlignment="Left" Margin="112,0,0,0" VerticalAlignment="Center"/>
+                                                        </Grid>
+                                                        <Grid Grid.Row="1">
+                                                            <TextBlock Text="1:06" FontSize="8.5" Foreground="#94A3B8" HorizontalAlignment="Left"/>
+                                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                                <Path Style="{StaticResource VectorIcon}" Width="9" Height="9" Stroke="#CBD5E1" Data="{StaticResource GeoVolume}" Margin="0,0,5,0"/>
+                                                                <Border Width="62" Height="2.5" CornerRadius="1.25" Background="#36FFFFFF">
+                                                                    <Border Width="42" Height="2.5" CornerRadius="1.25" Background="#F6F8FB" HorizontalAlignment="Left"/>
+                                                                </Border>
+                                                            </StackPanel>
+                                                            <TextBlock Text="-2:27" FontSize="8.5" Foreground="#94A3B8" HorizontalAlignment="Right"/>
+                                                        </Grid>
+                                                    </Grid>
                                                 </Grid>
                                             </Grid>
                                         </Border>
@@ -458,8 +509,200 @@
                             </WrapPanel>
                         </StackPanel>
 
+                        <!-- ==================== ACCESSIBILITY ==================== -->
+                        <StackPanel x:Name="PageAccessibility" Visibility="Collapsed">
+                            <TextBlock Text="MOTION &amp; CONTRAST" Style="{StaticResource Micro}" Foreground="#7F8B9E" Margin="0,0,0,8"/>
+                            <Border BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1" Padding="0,12">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,18,0">
+                                        <TextBlock Text="Reduce motion across island &amp; dock" FontSize="12.5" FontWeight="SemiBold"/>
+                                        <TextBlock Text="Replaces spring overshoots and button tap bounces with instant settles. Syncs with the toggle in Appearance."
+                                                   Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                    <CheckBox x:Name="ChkAccessibilityReduceMotion" Grid.Column="1" Style="{StaticResource WhiteToggleSwitch}"
+                                              Checked="AccessibilityReduceMotion_Sync" Unchecked="AccessibilityReduceMotion_Sync"/>
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- ==================== TASKBAR (picture-3) ==================== -->
+                        <StackPanel x:Name="PageTaskbar" Visibility="Collapsed">
+                            <TextBlock Text="CRAFTNOTCH TASKBAR" Style="{StaticResource Micro}" Foreground="#7F8B9E" Margin="0,0,0,8"/>
+
+                            <Border BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1" Padding="0,12">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,18,0">
+                                        <TextBlock Text="CraftNotch taskbar" FontSize="12.5" FontWeight="SemiBold"/>
+                                        <TextBlock Text="A notch along the bottom of your main screen in the island's look: Start, your pinned and open apps, the song playing, tray, quick settings and clock. Right-click an app to pin it."
+                                                   Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                    <CheckBox x:Name="ChkTaskbarEnabled" Grid.Column="1" Style="{StaticResource WhiteToggleSwitch}"/>
+                                </Grid>
+                            </Border>
+
+                            <Border BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1" Padding="0,12" Margin="0,0,0,14">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,18,0">
+                                        <TextBlock Text="Hide over maximized windows" FontSize="12.5" FontWeight="SemiBold"/>
+                                        <TextBlock Text="Maximized windows get the whole screen, and CraftNotch's taskbar steps aside while one is in front."
+                                                   Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                    <CheckBox x:Name="ChkTaskbarHideMax" Grid.Column="1" Style="{StaticResource WhiteToggleSwitch}"/>
+                                </Grid>
+                            </Border>
+
+                            <TextBlock Text="SYSTEM TRAY" Style="{StaticResource Micro}" Foreground="#7F8B9E" Margin="0,0,0,8"/>
+
+                            <Border BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1" Padding="0,10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,18,0">
+                                        <TextBlock Text="Show every tray icon" FontSize="12.5" FontWeight="SemiBold"/>
+                                        <TextBlock Text="Keep all quick status indicators directly on the dock."
+                                                   Style="{StaticResource Caption}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <CheckBox x:Name="ChkTaskbarShowAllTray" Grid.Column="1" Style="{StaticResource WhiteToggleSwitch}"/>
+                                </Grid>
+                            </Border>
+
+                            <Border BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1" Padding="0,10" Margin="0,0,0,14">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,18,0">
+                                        <TextBlock Text="Choose which icons show" FontSize="12.5" FontWeight="SemiBold"/>
+                                        <TextBlock Text="Configure Windows system tray overflow badges in Windows settings."
+                                                   Style="{StaticResource Caption}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Style="{StaticResource Pill}" Content="Open Windows settings" Click="BtnWindowsTaskbarSettings_Click"/>
+                                </Grid>
+                            </Border>
+
+                            <TextBlock Text="WINDOWS' TASKBAR" Style="{StaticResource Micro}" Foreground="#7F8B9E" Margin="0,0,0,8"/>
+
+                            <Border Padding="0,10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,18,0">
+                                        <TextBlock Text="Hide the taskbar" FontSize="12.5" FontWeight="SemiBold"/>
+                                        <TextBlock Text="Takes Windows' taskbar off the screen so the floating dock sits flush at the bottom edge. Windows' taskbar comes back as it was when you turn this off or CraftNotch closes."
+                                                   Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                    <CheckBox x:Name="ChkHideWindowsTaskbar" Grid.Column="1" Style="{StaticResource WhiteToggleSwitch}"/>
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- ==================== PANELS ==================== -->
+                        <StackPanel x:Name="PagePanels" Visibility="Collapsed">
+                            <TextBlock Text="ISLAND PANELS" Style="{StaticResource Micro}" Foreground="#7F8B9E" Margin="0,0,0,8"/>
+                            <Border Style="{StaticResource Card}" Padding="14">
+                                <StackPanel>
+                                    <TextBlock Text="13 Built-in Panels" FontSize="12.5" FontWeight="SemiBold"/>
+                                    <TextBlock Text="Switch effortlessly between Music, Web, Notifications, Chat, Agents, Files Shelf, Clipboard, Widgets, Quick Controls, Launcher, Phone Deck, Tiles and Call using the icon strip or mouse wheel."
+                                               Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
                         <!-- ==================== 4. WIDGETS ==================== -->
                         <StackPanel x:Name="PageWidgets" Visibility="Collapsed">
+                            <Grid Margin="0,0,0,8">
+                                <TextBlock Text="HOME SCREEN WIDGETS" Style="{StaticResource Micro}" Foreground="#7F8B9E" VerticalAlignment="Center"/>
+                                <Button Style="{StaticResource GhostButton}" Content="Reset positions" FontSize="10" Padding="6,2"
+                                        HorizontalAlignment="Right" Click="BtnResetWidgetPositions_Click"/>
+                            </Grid>
+
+                            <Border BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1" Padding="0,10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Time &amp; weather widget" FontSize="12" FontWeight="SemiBold"/>
+                                        <TextBlock Text="Floating clock, date and weather card on your desktop home screen. Drag anywhere to place." Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <CheckBox x:Name="ChkWidgetClock" Grid.Column="1" Style="{StaticResource WhiteToggleSwitch}"/>
+                                </Grid>
+                            </Border>
+
+                            <Border BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1" Padding="0,10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Calendar week strip widget" FontSize="12" FontWeight="SemiBold"/>
+                                        <TextBlock Text="Month day, ISO week number and 7-day calendar card on the desktop." Style="{StaticResource Caption}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <CheckBox x:Name="ChkWidgetCalendar" Grid.Column="1" Style="{StaticResource WhiteToggleSwitch}"/>
+                                </Grid>
+                            </Border>
+
+                            <Border BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1" Padding="0,10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Weather widget" FontSize="12" FontWeight="SemiBold"/>
+                                        <TextBlock Text="Live temperature, condition and daily high/low card on the desktop." Style="{StaticResource Caption}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <CheckBox x:Name="ChkWidgetWeather" Grid.Column="1" Style="{StaticResource WhiteToggleSwitch}"/>
+                                </Grid>
+                            </Border>
+
+                            <Border BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1" Padding="0,10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Focus timer widget" FontSize="12" FontWeight="SemiBold"/>
+                                        <TextBlock Text="Circular Pomodoro ring with play/pause and duration step controls." Style="{StaticResource Caption}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <CheckBox x:Name="ChkWidgetFocus" Grid.Column="1" Style="{StaticResource WhiteToggleSwitch}"/>
+                                </Grid>
+                            </Border>
+
+                            <Border BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1" Padding="0,10" Margin="0,0,0,14">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="System stats widget" FontSize="12" FontWeight="SemiBold"/>
+                                        <TextBlock Text="CPU, GPU and RAM sparklines with download/upload speeds." Style="{StaticResource Caption}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <CheckBox x:Name="ChkWidgetStats" Grid.Column="1" Style="{StaticResource WhiteToggleSwitch}"/>
+                                </Grid>
+                            </Border>
+
                             <TextBlock Text="FOCUS &amp; COUNTDOWN" Style="{StaticResource Micro}" Foreground="#7F8B9E" Margin="0,0,0,8"/>
 
                             <Border BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1" Padding="0,10">
@@ -472,7 +715,7 @@
                                         <TextBlock Text="Focus length" FontSize="12" FontWeight="SemiBold"/>
                                         <TextBlock Text="Minutes per focus block" Style="{StaticResource Caption}"/>
                                     </StackPanel>
-                                    <TextBox x:Name="TxtFocusMinutes" Grid.Column="1" Style="{StaticResource InputBox}" Width="64" TextAlignment="Center"/>
+                                    <TextBox x:Name="TxtFocusMinutes" Grid.Column="1" Style="{StaticResource InputBox}" Width="64" TextAlignment="Center" TextChanged="SettingInput_TextChanged"/>
                                 </Grid>
                             </Border>
 
@@ -486,7 +729,7 @@
                                         <TextBlock Text="Break length" FontSize="12" FontWeight="SemiBold"/>
                                         <TextBlock Text="Minutes between focus blocks" Style="{StaticResource Caption}"/>
                                     </StackPanel>
-                                    <TextBox x:Name="TxtBreakMinutes" Grid.Column="1" Style="{StaticResource InputBox}" Width="64" TextAlignment="Center"/>
+                                    <TextBox x:Name="TxtBreakMinutes" Grid.Column="1" Style="{StaticResource InputBox}" Width="64" TextAlignment="Center" TextChanged="SettingInput_TextChanged"/>
                                 </Grid>
                             </Border>
 
@@ -500,7 +743,7 @@
                                         <TextBlock Text="Countdown label" FontSize="12" FontWeight="SemiBold"/>
                                         <TextBlock Text="Name of the event shown on the island" Style="{StaticResource Caption}"/>
                                     </StackPanel>
-                                    <TextBox x:Name="TxtCountdownName" Grid.Column="1" Style="{StaticResource InputBox}" Width="160"/>
+                                    <TextBox x:Name="TxtCountdownName" Grid.Column="1" Style="{StaticResource InputBox}" Width="160" TextChanged="SettingInput_TextChanged"/>
                                 </Grid>
                             </Border>
 
@@ -514,7 +757,7 @@
                                         <TextBlock Text="Countdown date" FontSize="12" FontWeight="SemiBold"/>
                                         <TextBlock Text="YYYY-MM-DD, leave blank for none" Style="{StaticResource Caption}"/>
                                     </StackPanel>
-                                    <TextBox x:Name="TxtCountdownDate" Grid.Column="1" Style="{StaticResource InputBox}" Width="160" TextAlignment="Center"/>
+                                    <TextBox x:Name="TxtCountdownDate" Grid.Column="1" Style="{StaticResource InputBox}" Width="160" TextAlignment="Center" TextChanged="SettingInput_TextChanged"/>
                                 </Grid>
                             </Border>
 
@@ -713,17 +956,6 @@
                     </StackPanel>
                 </ScrollViewer>
             </Grid>
-
-            <!-- Bottom footer -->
-            <Border Grid.Row="2" BorderBrush="#12FFFFFF" BorderThickness="0,1,0,0" Padding="18,0">
-                <Grid>
-                    <TextBlock Text="Changes take effect after clicking Save &amp; apply." Style="{StaticResource Caption}" VerticalAlignment="Center"/>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                        <Button Style="{StaticResource Pill}" Content="Cancel" Margin="0,0,8,0" Click="BtnClose_Click"/>
-                        <Button Style="{StaticResource AccentPill}" Content="Save &amp; apply" Click="BtnSave_Click"/>
-                    </StackPanel>
-                </Grid>
-            </Border>
         </Grid>
     </Border>
 </Window>

@@ -95,27 +95,56 @@ public partial class App : Application
         FlushUi();
         main.PrepareVerificationFrame(IslandMode.Expanded, CardPanel.Widgets);
         FlushUi();
-        SaveVisualPng(main, Path.Combine(outputDir, "island-widgets.png"));
+        SaveVisualPng(main.IslandChromeVisual, Path.Combine(outputDir, "island-widgets.png"), pad: 24);
 
+        main.ViewModel.Media = new MediaInfo
+        {
+            Title = "Neon Harbor",
+            Artist = "Kavi Rao",
+            SourceApp = "Spotify.exe",
+            IsPlaying = true,
+            Duration = TimeSpan.FromMinutes(3) + TimeSpan.FromSeconds(33),
+            Position = TimeSpan.FromMinutes(1) + TimeSpan.FromSeconds(6),
+            Thumbnail = CreateSampleAlbumArt()
+        };
         main.PrepareVerificationFrame(IslandMode.Expanded, CardPanel.Media);
         FlushUi();
-        SaveVisualPng(main, Path.Combine(outputDir, "island-media.png"));
+        SaveVisualPng(main.IslandChromeVisual, Path.Combine(outputDir, "island-media.png"), pad: 24);
+
+        main.ViewModel.Media = new MediaInfo();
+        main.PrepareVerificationFrame(IslandMode.Expanded, CardPanel.Media);
+        FlushUi();
+        SaveVisualPng(main.IslandChromeVisual, Path.Combine(outputDir, "island-media-empty.png"), pad: 24);
 
         main.PrepareVerificationFrame(IslandMode.Expanded, CardPanel.Clipboard);
         FlushUi();
-        SaveVisualPng(main, Path.Combine(outputDir, "island-clipboard.png"));
+        SaveVisualPng(main.IslandChromeVisual, Path.Combine(outputDir, "island-clipboard.png"), pad: 24);
 
         main.ViewModel.TriggerHud("🔇", "Microphone muted", "", 0, notify: false, kind: "MicOff");
         FlushUi();
         main.PrepareVerificationFrame(IslandMode.Hud, CardPanel.Media);
         FlushUi();
-        SaveVisualPng(main, Path.Combine(outputDir, "island-hud-mic.png"));
+        SaveVisualPng(main.IslandChromeVisual, Path.Combine(outputDir, "island-hud-mic.png"), pad: 20);
 
         main.ViewModel.TriggerHud("🔊", "Volume", "72%", 72, notify: false, kind: "Volume");
         FlushUi();
         main.PrepareVerificationFrame(IslandMode.Hud, CardPanel.Media);
         FlushUi();
-        SaveVisualPng(main, Path.Combine(outputDir, "island-hud-vol.png"));
+        SaveVisualPng(main.IslandChromeVisual, Path.Combine(outputDir, "island-hud-vol.png"), pad: 20);
+
+        main.ViewModel.Taskbar.RefreshApps();
+        var taskbarWin = new TaskbarWindow(main.ViewModel, main.ViewModel.Taskbar)
+        {
+            ShowActivated = false,
+            ShowInTaskbar = false,
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -3200,
+            Top = -3200
+        };
+        taskbarWin.Show();
+        FlushUi();
+        SaveVisualPng(taskbarWin, Path.Combine(outputDir, "taskbar-dock.png"));
+        taskbarWin.Close();
 
         var settingsWin = new SettingsWindow(main.ViewModel.SettingsService, main.ViewModel.DeckServer, main.ViewModel.LiveWallpaper)
         {
@@ -131,11 +160,30 @@ public partial class App : Application
         FlushUi();
         SaveVisualPng(settingsWin, Path.Combine(outputDir, "settings-appearance.png"));
 
+        settingsWin.SelectSection("Taskbar");
+        FlushUi();
+        SaveVisualPng(settingsWin, Path.Combine(outputDir, "settings-taskbar.png"));
+
         settingsWin.SelectSection("Wallpaper");
         FlushUi();
         SaveVisualPng(settingsWin, Path.Combine(outputDir, "settings-wallpaper.png"));
 
+        settingsWin.SelectSection("Widgets");
+        FlushUi();
+        SaveVisualPng(settingsWin, Path.Combine(outputDir, "settings-widgets.png"));
+
         settingsWin.Close();
+
+        var clockWidget = new DesktopWidgetWindow(main.ViewModel, "Clock", -3200, -3200)
+        {
+            ShowActivated = false,
+            ShowInTaskbar = false
+        };
+        clockWidget.Show();
+        FlushUi();
+        SaveVisualPng(clockWidget, Path.Combine(outputDir, "desktop-widget-clock.png"));
+        clockWidget.Close();
+
         main.Close();
         Shutdown(0);
     }
@@ -151,11 +199,11 @@ public partial class App : Application
         Dispatcher.PushFrame(frame);
     }
 
-    private static void SaveVisualPng(FrameworkElement element, string filePath)
+    private static void SaveVisualPng(FrameworkElement element, string filePath, double pad = 0)
     {
         element.UpdateLayout();
-        int w = Math.Max(1, (int)Math.Ceiling(element.ActualWidth));
-        int h = Math.Max(1, (int)Math.Ceiling(element.ActualHeight));
+        int w = Math.Max(1, (int)Math.Ceiling(element.ActualWidth + pad * 2));
+        int h = Math.Max(1, (int)Math.Ceiling(element.ActualHeight + pad * 2));
         var rtb = new RenderTargetBitmap(w * 2, h * 2, 192, 192, PixelFormats.Pbgra32);
 
         // Backdrop rectangle so semi-transparent glass contrasts clearly in inspection screenshots
@@ -164,7 +212,8 @@ public partial class App : Application
         {
             var bg = new LinearGradientBrush(Color.FromRgb(12, 22, 42), Color.FromRgb(28, 16, 36), 35);
             dc.DrawRectangle(bg, null, new Rect(0, 0, w, h));
-            dc.DrawRectangle(new VisualBrush(element) { Stretch = Stretch.None }, null, new Rect(0, 0, w, h));
+            dc.DrawRectangle(new VisualBrush(element) { Stretch = Stretch.None }, null,
+                new Rect(pad, pad, element.ActualWidth, element.ActualHeight));
         }
 
         rtb.Render(dv);

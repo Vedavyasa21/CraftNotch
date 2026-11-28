@@ -51,7 +51,11 @@ public class SystemMonitorService
         try { _gpuCategory = new PerformanceCounterCategory("GPU Engine"); } catch { }
     }
 
-    public void Start() => _timer.Start();
+    public void Start()
+    {
+        PollSystem();
+        _timer.Start();
+    }
     public void Stop() => _timer.Stop();
 
     private void InitCpuTimes()

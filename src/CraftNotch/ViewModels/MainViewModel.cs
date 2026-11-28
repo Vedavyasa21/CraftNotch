@@ -46,6 +46,23 @@ public class MainViewModel : INotifyPropertyChanged
     public CaptureGalleryService CaptureGallery { get; }
     public WidgetStoreService WidgetStore { get; }
     public LiveWallpaperService LiveWallpaper { get; }
+    public TaskbarService Taskbar { get; }
+    public DesktopWidgetsManager DesktopWidgets { get; }
+
+    public bool IsClockWidgetPinned => SettingsService.Settings.WidgetClockEnabled;
+    public bool IsCalendarWidgetPinned => SettingsService.Settings.WidgetCalendarEnabled;
+    public bool IsWeatherWidgetPinned => SettingsService.Settings.WidgetWeatherEnabled;
+    public bool IsFocusWidgetPinned => SettingsService.Settings.WidgetFocusEnabled;
+    public bool IsStatsWidgetPinned => SettingsService.Settings.WidgetStatsEnabled;
+
+    public void NotifyWidgetPinsChanged()
+    {
+        OnPropertyChanged(nameof(IsClockWidgetPinned));
+        OnPropertyChanged(nameof(IsCalendarWidgetPinned));
+        OnPropertyChanged(nameof(IsWeatherWidgetPinned));
+        OnPropertyChanged(nameof(IsFocusWidgetPinned));
+        OnPropertyChanged(nameof(IsStatsWidgetPinned));
+    }
 
     // ==========================================
     // COLLECTIONS
@@ -706,6 +723,8 @@ public class MainViewModel : INotifyPropertyChanged
         CaptureGallery = new CaptureGalleryService();
         WidgetStore = new WidgetStoreService();
         LiveWallpaper = new LiveWallpaperService();
+        Taskbar = new TaskbarService(SettingsService);
+        DesktopWidgets = new DesktopWidgetsManager(this);
         RefreshWeekStrip();
 
         ClipboardService.History.CollectionChanged += OnClipboardHistoryChanged;
@@ -720,7 +739,7 @@ public class MainViewModel : INotifyPropertyChanged
                 Mode = Media.IsPlaying ? IslandMode.Compact : IslandMode.Idle;
         };
 
-        _collapseTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+        _collapseTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(540) };
         _collapseTimer.Tick += (_, _) =>
         {
             _collapseTimer.Stop();
@@ -994,6 +1013,7 @@ public class MainViewModel : INotifyPropertyChanged
             DeckServer.Start(SettingsService.Settings.DeckPort);
 
         LiveWallpaper.Apply(SettingsService.Settings.LiveWallpaperEnabled, SettingsService.Settings.LiveWallpaperPath);
+        Taskbar.Start();
 
         await MediaService.InitializeAsync();
         await RefreshLauncherAsync();
@@ -1026,6 +1046,8 @@ public class MainViewModel : INotifyPropertyChanged
         Brightness.Dispose();
         RemindersService.Stop();
         LiveWallpaper.Dispose();
+        Taskbar.Dispose();
+        DesktopWidgets.Dispose();
     }
 
     public void ApplySettings(AppSettings settings)
@@ -1073,6 +1095,8 @@ public class MainViewModel : INotifyPropertyChanged
                 TimerRemaining = _timerTotal;
             }
 
+            OnPropertyChanged(nameof(CurrentTime));
+            OnPropertyChanged(nameof(CurrentDate));
             OnPropertyChanged(nameof(TimerProgress));
             OnPropertyChanged(nameof(TimerLabel));
             OnPropertyChanged(nameof(FocusSummary));
@@ -1083,6 +1107,9 @@ public class MainViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(WebhookUrl));
 
             LiveWallpaper.Apply(settings.LiveWallpaperEnabled, settings.LiveWallpaperPath);
+            Taskbar.ApplySettings(settings);
+            DesktopWidgets.Sync();
+            NotifyWidgetPinsChanged();
 
             if (settings.DeckServerEnabled && !DeckServer.IsRunning)
                 DeckServer.Start(settings.DeckPort);

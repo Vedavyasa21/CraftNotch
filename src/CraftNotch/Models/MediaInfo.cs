@@ -84,11 +84,21 @@ public class MediaInfo : INotifyPropertyChanged
         }
     }
 
-    public Brush AmbientBrush => new LinearGradientBrush(
-        Color.FromArgb(0x66, _accentColor.R, _accentColor.G, _accentColor.B),
-        Color.FromArgb(0x10, _accentColor.R, _accentColor.G, _accentColor.B),
-        new Point(0, 0),
-        new Point(1, 0.85));
+    public Brush AmbientBrush
+    {
+        get
+        {
+            var g = new LinearGradientBrush
+            {
+                StartPoint = new Point(0, 0),
+                EndPoint = new Point(1, 1)
+            };
+            g.GradientStops.Add(new GradientStop(Color.FromArgb(0x7A, _accentColor.R, _accentColor.G, _accentColor.B), 0.0));
+            g.GradientStops.Add(new GradientStop(Color.FromArgb(0x3E, (byte)(_accentColor.R * 0.7), (byte)(_accentColor.G * 0.5), (byte)Math.Min(255, _accentColor.B * 0.8 + 40)), 0.55));
+            g.GradientStops.Add(new GradientStop(Color.FromArgb(0x18, _accentColor.R, _accentColor.G, _accentColor.B), 1.0));
+            return g;
+        }
+    }
 
     public Brush AccentBrush => new SolidColorBrush(_accentColor);
 

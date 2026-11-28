@@ -47,8 +47,8 @@ public class WavyProgressSlider : FrameworkElement
         _waveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) };
         _waveTimer.Tick += (_, _) =>
         {
-            double targetAmp = IsPlaying ? 2.6 : 0.0;
-            _amplitude += (targetAmp - _amplitude) * 0.18;
+            double targetAmp = IsPlaying ? 2.5 : 0.0;
+            _amplitude += (targetAmp - _amplitude) * 0.22;
             if (IsPlaying) _phase += 0.16;
             InvalidateVisual();
             if (!IsPlaying && _amplitude < 0.05)
@@ -57,12 +57,23 @@ public class WavyProgressSlider : FrameworkElement
                 _waveTimer.Stop();
             }
         };
+        Loaded += (_, _) =>
+        {
+            if (IsPlaying)
+            {
+                _amplitude = 2.5;
+                _waveTimer.Start();
+                InvalidateVisual();
+            }
+        };
     }
 
     private static void OnIsPlayingChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is WavyProgressSlider slider)
         {
+            if (e.NewValue is true && slider._amplitude < 0.2)
+                slider._amplitude = 2.5;
             slider._waveTimer.Start();
             slider.InvalidateVisual();
         }

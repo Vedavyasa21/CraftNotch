@@ -4,8 +4,10 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using CraftNotch.Models;
 using CraftNotch.Services;
 using Microsoft.Win32;
@@ -17,6 +19,7 @@ public partial class SettingsWindow : Window
     private readonly SettingsService _settingsService;
     private readonly DeckServerService? _deckService;
     private readonly LiveWallpaperService? _wallpaperService;
+    private readonly DispatcherTimer _saveDebounce;
     private string _selectedWallpaperPath = "";
     private bool _isLoaded;
 
@@ -34,11 +37,21 @@ public partial class SettingsWindow : Window
         _deckService = deckService;
         _wallpaperService = wallpaperService;
 
+        _saveDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(160) };
+        _saveDebounce.Tick += (_, _) =>
+        {
+            _saveDebounce.Stop();
+            CommitAndApply();
+        };
+
         _pages = new Dictionary<string, (string, FrameworkElement, RadioButton)>(StringComparer.OrdinalIgnoreCase)
         {
             ["General"] = ("General", PageGeneral, NavGeneral),
+            ["Accessibility"] = ("Accessibility", PageAccessibility, NavAccessibility),
             ["Appearance"] = ("Appearance", PageAppearance, NavAppearance),
             ["Island"] = ("Island", PageIsland, NavIsland),
+            ["Taskbar"] = ("Taskbar", PageTaskbar, NavTaskbar),
+            ["Panels"] = ("Panels", PagePanels, NavPanels),
             ["Widgets"] = ("Widgets", PageWidgets, NavWidgets),
             ["Wallpaper"] = ("Wallpaper", PageWallpaper, NavWallpaper),
             ["Calls"] = ("Calls", PageCalls, NavCalls),
@@ -49,6 +62,12 @@ public partial class SettingsWindow : Window
             ["Keys"] = ("Keys", PageKeys, NavKeys),
             ["About"] = ("About", PageAbout, NavAbout),
         };
+
+        // Any radio or checkbox toggle applies live immediately, matching NotchPixel
+        AddHandler(ToggleButton.CheckedEvent, new RoutedEventHandler(OnAnyToggleChanged));
+        AddHandler(ToggleButton.UncheckedEvent, new RoutedEventHandler(OnAnyToggleChanged));
+
+        KeyDown += (_, e) => { if (e.Key == Key.Escape) Close(); };
 
         LoadValues();
         _isLoaded = true;
@@ -131,11 +150,23 @@ public partial class SettingsWindow : Window
         if (settings.MotionSpeed == MotionSpeed.Quick) RbMotionQuick.IsChecked = true;
         else RbMotionSmooth.IsChecked = true;
         ChkReduceMotion.IsChecked = settings.ReduceMotion;
+        ChkAccessibilityReduceMotion.IsChecked = settings.ReduceMotion;
+
+        ChkTaskbarEnabled.IsChecked = settings.TaskbarEnabled;
+        ChkTaskbarHideMax.IsChecked = settings.TaskbarHideOverMaximized;
+        ChkTaskbarShowAllTray.IsChecked = settings.TaskbarShowAllTrayIcons;
+        ChkHideWindowsTaskbar.IsChecked = settings.HideWindowsTaskbar;
 
         ChkPet.IsChecked = settings.VirtualPetEnabled;
         ChkWaveform.IsChecked = settings.AudioVisualizerEnabled;
         ChkAmbientGlow.IsChecked = settings.AlbumAmbientGlow;
         ChkSeconds.IsChecked = settings.ShowSeconds;
+
+        ChkWidgetClock.IsChecked = settings.WidgetClockEnabled;
+        ChkWidgetCalendar.IsChecked = settings.WidgetCalendarEnabled;
+        ChkWidgetWeather.IsChecked = settings.WidgetWeatherEnabled;
+        ChkWidgetFocus.IsChecked = settings.WidgetFocusEnabled;
+        ChkWidgetStats.IsChecked = settings.WidgetStatsEnabled;
 
         TxtFocusMinutes.Text = settings.FocusMinutes.ToString();
         TxtBreakMinutes.Text = settings.BreakMinutes.ToString();
@@ -170,6 +201,102 @@ public partial class SettingsWindow : Window
         if (RbLookSakura.IsChecked == true) return IslandLook.Sakura;
         if (RbLookCandy.IsChecked == true) return IslandLook.CandyGlass;
         return IslandLook.Black;
+    }
+
+    private void OnAnyToggleChanged(object sender, RoutedEventArgs e)
+    {
+        if (!_isLoaded) return;
+        if (e.OriginalSource is not DependencyObject src) return;
+
+        // Ignore sidebar navigation switches and Resting/Open preview toggle
+        if (src is RadioButton rb && (rb.GroupName is "SettingsNav" or "PrevState"))
+            return;
+
+        if (ReferenceEquals(src, ChkWallpaperEnabled))
+            UpdateWallpaperUi();
+
+        CommitAndApply();
+        if (ReferenceEquals(src, ChkWallpaperEnabled))
+            UpdateWallpaperUi();
+    }
+
+    private void SettingInput_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!_isLoaded) return;
+        _saveDebounce.Stop();
+        _saveDebounce.Start();
+    }
+
+    private void CommitAndApply()
+    {
+        if (!_isLoaded) return;
+
+        var settings = _settingsService.Settings;
+
+        settings.Shape = RbNotch.IsChecked == true ? IslandShape.Notch : IslandShape.Island;
+        settings.Edge = RbBottom.IsChecked == true ? IslandEdge.Bottom : IslandEdge.Top;
+
+        if (RbLeft.IsChecked == true) settings.Position = IslandPosition.Left;
+        else if (RbRight.IsChecked == true) settings.Position = IslandPosition.Right;
+        else settings.Position = IslandPosition.Center;
+
+        settings.IdleFace =
+            RbFaceTime.IsChecked == true ? IdleFaceKind.Time :
+            RbFaceDate.IsChecked == true ? IdleFaceKind.Date :
+            RbFaceWeather.IsChecked == true ? IdleFaceKind.Weather :
+            RbFaceBattery.IsChecked == true ? IdleFaceKind.Battery :
+            RbFaceStats.IsChecked == true ? IdleFaceKind.SystemStats :
+            RbFaceCountdown.IsChecked == true ? IdleFaceKind.Countdown :
+            RbFacePet.IsChecked == true ? IdleFaceKind.Pet :
+            RbFaceClean.IsChecked == true ? IdleFaceKind.Clean :
+            IdleFaceKind.TimeWeather;
+
+        settings.PetKind = RbPetDog.IsChecked == true ? PetKind.Dog
+            : RbPetBunny.IsChecked == true ? PetKind.Bunny
+            : PetKind.Cat;
+
+        settings.Look = GetSelectedLook();
+        settings.CornerRoundness = (int)Math.Round(SldCorners.Value);
+        settings.GlassBlur = (int)Math.Round(SldGlassBlur.Value);
+
+        settings.MotionSpeed = RbMotionQuick.IsChecked == true ? MotionSpeed.Quick : MotionSpeed.Smooth;
+        settings.ReduceMotion = ChkReduceMotion.IsChecked == true;
+
+        settings.VirtualPetEnabled = ChkPet.IsChecked == true;
+        settings.AudioVisualizerEnabled = ChkWaveform.IsChecked == true;
+        settings.AlbumAmbientGlow = ChkAmbientGlow.IsChecked == true;
+        settings.ShowSeconds = ChkSeconds.IsChecked == true;
+
+        settings.WidgetClockEnabled = ChkWidgetClock.IsChecked == true;
+        settings.WidgetCalendarEnabled = ChkWidgetCalendar.IsChecked == true;
+        settings.WidgetWeatherEnabled = ChkWidgetWeather.IsChecked == true;
+        settings.WidgetFocusEnabled = ChkWidgetFocus.IsChecked == true;
+        settings.WidgetStatsEnabled = ChkWidgetStats.IsChecked == true;
+
+        settings.FocusMinutes = Clamp(ParseInt(TxtFocusMinutes.Text, 25), 1, 180);
+        settings.BreakMinutes = Clamp(ParseInt(TxtBreakMinutes.Text, 5), 1, 60);
+        settings.CountdownName = TxtCountdownName.Text.Trim();
+        settings.CountdownDate = DateTime.TryParse(TxtCountdownDate.Text, out var date) ? date.Date : null;
+        settings.NotificationsEnabled = ChkNotifications.IsChecked == true;
+
+        settings.LiveWallpaperEnabled = ChkWallpaperEnabled.IsChecked == true;
+        settings.LiveWallpaperPath = _selectedWallpaperPath;
+
+        settings.TaskbarEnabled = ChkTaskbarEnabled.IsChecked == true;
+        settings.TaskbarHideOverMaximized = ChkTaskbarHideMax.IsChecked == true;
+        settings.TaskbarShowAllTrayIcons = ChkTaskbarShowAllTray.IsChecked == true;
+        settings.HideWindowsTaskbar = ChkHideWindowsTaskbar.IsChecked == true;
+
+        settings.StartWithWindows = ChkStartup.IsChecked == true;
+        settings.GlobalHotkeyEnabled = ChkHotkey.IsChecked == true;
+        settings.AutoHideInFullscreen = ChkAutoHide.IsChecked == true;
+        settings.GameOverlayInFullscreen = ChkOverlay.IsChecked == true;
+
+        settings.DeckServerEnabled = ChkDeck.IsChecked == true;
+        settings.AgentMonitorEnabled = ChkAgents.IsChecked == true;
+
+        _settingsService.Save();
+        SettingsApplied?.Invoke(this, settings);
     }
 
     private void UpdatePreview()
@@ -222,7 +349,7 @@ public partial class SettingsWindow : Window
             TxtWallpaperStatus.Text = _wallpaperService != null &&
                                       string.Equals(_wallpaperService.CurrentPath, _selectedWallpaperPath, StringComparison.OrdinalIgnoreCase)
                 ? _wallpaperService.StatusText
-                : (ChkWallpaperEnabled.IsChecked == true ? "Ready on Save & apply." : "Selected (paused).");
+                : (ChkWallpaperEnabled.IsChecked == true ? "Playing." : "Paused.");
         }
     }
 
@@ -231,8 +358,11 @@ public partial class SettingsWindow : Window
         if (sender is not RadioButton rb) return;
 
         string key = rb == NavGeneral ? "General"
+            : rb == NavAccessibility ? "Accessibility"
             : rb == NavAppearance ? "Appearance"
             : rb == NavIsland ? "Island"
+            : rb == NavTaskbar ? "Taskbar"
+            : rb == NavPanels ? "Panels"
             : rb == NavWidgets ? "Widgets"
             : rb == NavWallpaper ? "Wallpaper"
             : rb == NavCalls ? "Calls"
@@ -267,12 +397,16 @@ public partial class SettingsWindow : Window
         if (!_isLoaded) return;
         TxtCornersVal.Text = $"{(int)Math.Round(e.NewValue)}%";
         UpdatePreview();
+        _saveDebounce.Stop();
+        _saveDebounce.Start();
     }
 
     private void SldGlassBlur_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (!_isLoaded) return;
         TxtGlassBlurVal.Text = $"{(int)Math.Round(e.NewValue)}";
+        _saveDebounce.Stop();
+        _saveDebounce.Start();
     }
 
     private void BtnChooseWallpaper_Click(object sender, RoutedEventArgs e)
@@ -287,6 +421,7 @@ public partial class SettingsWindow : Window
         {
             _selectedWallpaperPath = dialog.FileName;
             ChkWallpaperEnabled.IsChecked = true;
+            CommitAndApply();
             UpdateWallpaperUi();
         }
     }
@@ -295,67 +430,14 @@ public partial class SettingsWindow : Window
     {
         _selectedWallpaperPath = "";
         ChkWallpaperEnabled.IsChecked = false;
+        CommitAndApply();
         UpdateWallpaperUi();
     }
 
-    private void BtnSave_Click(object sender, RoutedEventArgs e)
+    private void BtnResetWidgetPositions_Click(object sender, RoutedEventArgs e)
     {
-        var settings = _settingsService.Settings;
-
-        settings.Shape = RbNotch.IsChecked == true ? IslandShape.Notch : IslandShape.Island;
-        settings.Edge = RbBottom.IsChecked == true ? IslandEdge.Bottom : IslandEdge.Top;
-
-        if (RbLeft.IsChecked == true) settings.Position = IslandPosition.Left;
-        else if (RbRight.IsChecked == true) settings.Position = IslandPosition.Right;
-        else settings.Position = IslandPosition.Center;
-
-        settings.IdleFace =
-            RbFaceTime.IsChecked == true ? IdleFaceKind.Time :
-            RbFaceDate.IsChecked == true ? IdleFaceKind.Date :
-            RbFaceWeather.IsChecked == true ? IdleFaceKind.Weather :
-            RbFaceBattery.IsChecked == true ? IdleFaceKind.Battery :
-            RbFaceStats.IsChecked == true ? IdleFaceKind.SystemStats :
-            RbFaceCountdown.IsChecked == true ? IdleFaceKind.Countdown :
-            RbFacePet.IsChecked == true ? IdleFaceKind.Pet :
-            RbFaceClean.IsChecked == true ? IdleFaceKind.Clean :
-            IdleFaceKind.TimeWeather;
-
-        settings.PetKind = RbPetDog.IsChecked == true ? PetKind.Dog
-            : RbPetBunny.IsChecked == true ? PetKind.Bunny
-            : PetKind.Cat;
-
-        settings.Look = GetSelectedLook();
-        settings.CornerRoundness = (int)Math.Round(SldCorners.Value);
-        settings.GlassBlur = (int)Math.Round(SldGlassBlur.Value);
-
-        settings.MotionSpeed = RbMotionQuick.IsChecked == true ? MotionSpeed.Quick : MotionSpeed.Smooth;
-        settings.ReduceMotion = ChkReduceMotion.IsChecked == true;
-
-        settings.VirtualPetEnabled = ChkPet.IsChecked == true;
-        settings.AudioVisualizerEnabled = ChkWaveform.IsChecked == true;
-        settings.AlbumAmbientGlow = ChkAmbientGlow.IsChecked == true;
-        settings.ShowSeconds = ChkSeconds.IsChecked == true;
-
-        settings.FocusMinutes = Clamp(ParseInt(TxtFocusMinutes.Text, 25), 1, 180);
-        settings.BreakMinutes = Clamp(ParseInt(TxtBreakMinutes.Text, 5), 1, 60);
-        settings.CountdownName = TxtCountdownName.Text.Trim();
-        settings.CountdownDate = DateTime.TryParse(TxtCountdownDate.Text, out var date) ? date.Date : null;
-        settings.NotificationsEnabled = ChkNotifications.IsChecked == true;
-
-        settings.LiveWallpaperEnabled = ChkWallpaperEnabled.IsChecked == true;
-        settings.LiveWallpaperPath = _selectedWallpaperPath;
-
-        settings.StartWithWindows = ChkStartup.IsChecked == true;
-        settings.GlobalHotkeyEnabled = ChkHotkey.IsChecked == true;
-        settings.AutoHideInFullscreen = ChkAutoHide.IsChecked == true;
-        settings.GameOverlayInFullscreen = ChkOverlay.IsChecked == true;
-
-        settings.DeckServerEnabled = ChkDeck.IsChecked == true;
-        settings.AgentMonitorEnabled = ChkAgents.IsChecked == true;
-
-        _settingsService.Save();
-        SettingsApplied?.Invoke(this, settings);
-        Close();
+        _settingsService.Settings.WidgetPositions.Clear();
+        CommitAndApply();
     }
 
     private static int ParseInt(string text, int fallback)
@@ -363,7 +445,12 @@ public partial class SettingsWindow : Window
 
     private static int Clamp(int value, int min, int max) => Math.Min(Math.Max(value, min), max);
 
-    private void BtnClose_Click(object sender, RoutedEventArgs e) => Close();
+    private void BtnClose_Click(object sender, RoutedEventArgs e)
+    {
+        _saveDebounce.Stop();
+        CommitAndApply();
+        Close();
+    }
 
     private void Window_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
@@ -383,6 +470,21 @@ public partial class SettingsWindow : Window
     private void BtnCopyWebhook_Click(object sender, RoutedEventArgs e)
     {
         try { Clipboard.SetText(TxtWebhook.Text); }
+        catch { }
+    }
+
+    private void AccessibilityReduceMotion_Sync(object sender, RoutedEventArgs e)
+    {
+        if (!_isLoaded) return;
+        ChkReduceMotion.IsChecked = ChkAccessibilityReduceMotion.IsChecked == true;
+    }
+
+    private void BtnWindowsTaskbarSettings_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("ms-settings:taskbar") { UseShellExecute = true });
+        }
         catch { }
     }
 

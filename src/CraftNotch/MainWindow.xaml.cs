@@ -45,10 +45,13 @@ public partial class MainWindow : Window
     private IntPtr _hwnd;
     private HwndSource? _hwndSource;
     private TrayService? _trayService;
+    private TaskbarWindow? _taskbarWindow;
     private bool _pointerInside;
+    private bool _isClickThrough = true;
     private bool _hotkeysRegistered;
 
     public MainViewModel ViewModel { get; }
+    internal FrameworkElement IslandChromeVisual => IslandContainer;
 
     public MainWindow()
     {
@@ -119,6 +122,15 @@ public partial class MainWindow : Window
             ApplyModeLayout(ViewModel.Mode, animate: false);
 
             await ViewModel.InitializeAsync();
+
+            if (Left > -1000)
+            {
+                _taskbarWindow = new TaskbarWindow(ViewModel, ViewModel.Taskbar);
+                ViewModel.OcclusionService.MaximizedChanged += (_, max) =>
+                    Dispatcher.Invoke(() => _taskbarWindow?.SetOccluded(max));
+                _taskbarWindow.Show();
+                ViewModel.DesktopWidgets.Sync();
+            }
         }
         catch (Exception ex)
         {
@@ -156,15 +168,32 @@ public partial class MainWindow : Window
     private void ApplyShapeLayout(IslandShape shape)
     {
         bool isBottom = ViewModel.Edge == IslandEdge.Bottom;
-        IslandContainer.VerticalAlignment = isBottom ? VerticalAlignment.Bottom : VerticalAlignment.Top;
-        IslandContainer.HorizontalAlignment = HorizontalAlignment.Center;
+        bool isNotch = shape == IslandShape.Notch;
 
-        IslandContainer.Margin = shape == IslandShape.Notch
-            ? new Thickness(0)
-            : new Thickness(0, isBottom ? 0 : 6, 0, isBottom ? 6 : 0);
+        IslandContainer.VerticalAlignment = isBottom ? VerticalAlignment.Bottom : VerticalAlignment.Top;
+        IslandContainer.HorizontalAlignment = ViewModel.Position switch
+        {
+            IslandPosition.Left => HorizontalAlignment.Left,
+            IslandPosition.Right => HorizontalAlignment.Right,
+            _ => HorizontalAlignment.Center
+        };
+
+        double sidePad = ViewModel.Position is IslandPosition.Left or IslandPosition.Right ? 12 : 0;
+        IslandContainer.Margin = isNotch
+            ? new Thickness(sidePad, 0, sidePad, 0)
+            : new Thickness(sidePad, isBottom ? 0 : 6, sidePad, isBottom ? 6 : 0);
+
+        ExpandedRoot.Margin = isNotch
+            ? (isBottom ? new Thickness(22, 6, 22, 12) : new Thickness(22, 10, 22, 10))
+            : new Thickness(14, 4, 14, 10);
+
+        // Keep fixed transparent host large enough for any expanded card so layered HWND resizing never clips mid-spring.
+        Width = 480;
+        Height = 296;
+        UpdateWindowPosition();
 
         // The notch hangs from the edge and flares into it; the island floats free.
-        IslandContainer.Notch = shape == IslandShape.Notch;
+        IslandContainer.Notch = isNotch;
         IslandContainer.Edge = isBottom ? ChromeEdge.Bottom : ChromeEdge.Top;
     }
 
@@ -181,9 +210,6 @@ public partial class MainWindow : Window
             _springCorner.JumpTo(0);
             ApplySpringFrame();
             IslandContainer.Opacity = 0;
-            Width = 1;
-            Height = 1;
-            UpdateWindowPosition();
             return;
         }
 
@@ -197,8 +223,14 @@ public partial class MainWindow : Window
         UpdateAmbientGlowVisibility();
         UpdateStrokeForMode(mode);
 
-        if (GlassLayer.Visibility == Visibility.Visible && !_glassTimer.IsEnabled)
-            _glassTimer.Start();
+        if (_hwnd != IntPtr.Zero && mode == IslandMode.Expanded)
+            Win32Helper.MakeTopMost(_hwnd);
+
+        if (GlassLayer.Visibility == Visibility.Visible)
+        {
+            CaptureGlass();
+            if (!_glassTimer.IsEnabled) _glassTimer.Start();
+        }
 
         if (!animate || Motion.ReduceMotion)
         {
@@ -218,15 +250,18 @@ public partial class MainWindow : Window
     private (double Width, double Height, double Radius) LayoutFor(IslandMode mode)
     {
         double scale = Math.Clamp(ViewModel.SettingsService.Settings.CornerRoundness / 100.0, 0.0, 1.0);
+        bool isNotch = ViewModel.Shape == IslandShape.Notch;
+        double nw = isNotch ? 16 : 0;
+        double nh = isNotch ? 6 : 0;
         return mode switch
         {
-            IslandMode.Expanded => (400, ExpandedHeightFor(ViewModel.SelectedPanel), Math.Round(22 * scale, 1)),
-            IslandMode.Compact => (string.IsNullOrWhiteSpace(ViewModel.Media.Title) ? 212 : 280, 36, Math.Round(18 * scale, 1)),
-            IslandMode.Hud => ViewModel.HudIsWide ? (380, 72, Math.Round(20 * scale, 1)) : (236, 36, Math.Round(18 * scale, 1)),
+            IslandMode.Expanded => (400 + nw, ExpandedHeightFor(ViewModel.SelectedPanel) + nh, Math.Round(22 * scale, 1)),
+            IslandMode.Compact => ((string.IsNullOrWhiteSpace(ViewModel.Media.Title) ? 220 : 300) + nw, 38 + nh, Math.Round(19 * scale, 1)),
+            IslandMode.Hud => ViewModel.HudIsWide ? (380 + nw, 72 + nh, Math.Round(20 * scale, 1)) : (236 + nw, 36 + nh, Math.Round(18 * scale, 1)),
             IslandMode.Overlay => (322, 24, Math.Round(12 * scale, 1)),
             IslandMode.Slim => (96, 5, 2.5),
             IslandMode.Hidden => (0, 0, 0),
-            _ => (IdleWidthFor(ViewModel.IdleFace), 32, Math.Round(16 * scale, 1))
+            _ => (IdleWidthFor(ViewModel.IdleFace) + nw, 32 + nh, Math.Round(16 * scale, 1))
         };
     }
 
@@ -246,20 +281,20 @@ public partial class MainWindow : Window
 
     private double ExpandedHeightFor(CardPanel panel) => panel switch
     {
-        CardPanel.Chat => 150,
-        CardPanel.Shelf => 156 + Math.Clamp(ViewModel.ShelfFiles.Count, 0, 3) * 26,
-        CardPanel.Launcher => 160,
-        CardPanel.Media => 186,
-        CardPanel.Call => 176,
-        CardPanel.Widgets => 192,
-        CardPanel.Clipboard => 196,
-        CardPanel.Tiles => 196,
-        CardPanel.Controls => 204,
-        CardPanel.Deck => 216,
-        CardPanel.Agents => 220,
-        CardPanel.Notifications => 232,
-        CardPanel.Web => 232,
-        _ => 166
+        CardPanel.Chat => 172,
+        CardPanel.Shelf => 172 + Math.Clamp(ViewModel.ShelfFiles.Count, 0, 3) * 26,
+        CardPanel.Launcher => 180,
+        CardPanel.Media => 196,
+        CardPanel.Call => 186,
+        CardPanel.Widgets => 200,
+        CardPanel.Clipboard => 206,
+        CardPanel.Tiles => 206,
+        CardPanel.Controls => 214,
+        CardPanel.Deck => 222,
+        CardPanel.Agents => 226,
+        CardPanel.Notifications => 238,
+        CardPanel.Web => 238,
+        _ => 196
     };
 
     private void UpdateAmbientGlowVisibility()
@@ -329,18 +364,6 @@ public partial class MainWindow : Window
         IslandContainer.Width = width;
         IslandContainer.Height = height;
         IslandContainer.Corner = Math.Max(0, _springCorner.Value);
-
-        // The window hugs the island, with transparent padding so the drop shadow
-        // is never cut off. It follows the spring, so nothing clips mid-flight.
-        int windowWidth = (int)Math.Ceiling(width + 56);
-        int windowHeight = (int)Math.Ceiling(height + 40);
-
-        if (Width != windowWidth || Height != windowHeight)
-        {
-            Width = windowWidth;
-            Height = windowHeight;
-            UpdateWindowPosition();
-        }
     }
 
     private void PlayAlbumArtIntro()
@@ -476,11 +499,16 @@ public partial class MainWindow : Window
         double height = IslandContainer.ActualHeight;
         if (width < 2 || height < 2) return;
 
-        Point origin = IslandContainer.PointToScreen(new Point(0, 0));
+        const double padDip = 22.0;
+        Point origin = IslandContainer.PointToScreen(new Point(-padDip, -padDip));
         double scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
-        var deviceRect = new Rect(origin.X, origin.Y, width * scale, height * scale);
+        var deviceRect = new Rect(
+            Math.Max(0, origin.X),
+            Math.Max(0, origin.Y),
+            (width + padDip * 2) * scale,
+            (height + padDip * 2) * scale);
 
-        var backdrop = _glassSurface.Capture(deviceRect, 3.0);
+        var backdrop = _glassSurface.Capture(deviceRect, 2.5);
         if (backdrop != null) GlassImage.Source = backdrop;
     }
 
@@ -559,12 +587,34 @@ public partial class MainWindow : Window
             var windowPoint = PointFromScreen(new Point(screenPoint.X, screenPoint.Y));
             var origin = IslandContainer.TransformToAncestor(this).Transform(new Point(0, 0));
             var bounds = new Rect(origin, new Size(IslandContainer.ActualWidth, IslandContainer.ActualHeight));
+
+            // Eliminate any dead gap between the screen edge and floating island
+            if (ViewModel.Edge == IslandEdge.Top)
+            {
+                bounds = Rect.Union(bounds, new Rect(origin.X, 0, IslandContainer.ActualWidth, origin.Y + 4));
+            }
+            else
+            {
+                double bottomExtent = Math.Max(0, ActualHeight - origin.Y);
+                bounds = Rect.Union(bounds, new Rect(origin.X, origin.Y, IslandContainer.ActualWidth, bottomExtent));
+            }
+
+            // While expanded, keep a generous hover halo and never collapse mid-opening spring
+            if (ViewModel.Mode == IslandMode.Expanded)
+            {
+                bounds.Inflate(10, 10);
+            }
+
             bool isOverIsland = bounds.Contains(windowPoint);
 
             if (isOverIsland && !_pointerInside)
             {
                 _pointerInside = true;
-                Win32Helper.DisableClickThrough(_hwnd);
+                if (_isClickThrough)
+                {
+                    Win32Helper.DisableClickThrough(_hwnd);
+                    _isClickThrough = false;
+                }
                 if (ViewModel.Mode is IslandMode.Idle or IslandMode.Compact)
                 {
                     _hoverTimer.Stop();
@@ -577,17 +627,35 @@ public partial class MainWindow : Window
             }
             else if (!isOverIsland && _pointerInside)
             {
+                // Ignore transient pointer misses while opening OR dragging a slider/scrubber
+                if ((_animating && ViewModel.Mode == IslandMode.Expanded) ||
+                    Mouse.LeftButton == MouseButtonState.Pressed)
+                {
+                    return;
+                }
+
                 _pointerInside = false;
                 _hoverTimer.Stop();
                 ViewModel.OnPointerLeave();
             }
 
-            if (!isOverIsland)
+            if (!isOverIsland && !_isClickThrough)
             {
                 Win32Helper.EnableClickThrough(_hwnd);
+                _isClickThrough = true;
             }
         }
         catch { }
+    }
+
+    private void IslandContainer_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (ViewModel.Mode is IslandMode.Idle or IslandMode.Compact)
+        {
+            _hoverTimer.Stop();
+            ViewModel.OnPointerEnter();
+            e.Handled = true;
+        }
     }
 
     // ==========================================
@@ -709,6 +777,15 @@ public partial class MainWindow : Window
     // ==========================================
     private void BtnPomodoro_Click(object sender, RoutedEventArgs e) => ViewModel.TogglePomodoro();
     private void BtnResetPomodoro_Click(object sender, RoutedEventArgs e) => ViewModel.ResetPomodoro();
+
+    private void PinWidget_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string kind })
+        {
+            ViewModel.DesktopWidgets.ToggleWidget(kind);
+            e.Handled = true;
+        }
+    }
 
     // ==========================================
     // TO-DO
@@ -943,8 +1020,8 @@ public partial class MainWindow : Window
             ViewModel.ApplySettings(settings);
             ApplyLook();
             ApplyModeLayout(ViewModel.Mode, animate: false);
+            _taskbarWindow?.ApplyAppearance();
             RegisterHotkeysIfNeeded(settings);
-            ViewModel.TriggerHud("⚙", "Settings applied", "Preferences updated", 100, notify: true, kind: "Settings");
         };
         window.Show();
         window.Activate();
@@ -1110,6 +1187,8 @@ public partial class MainWindow : Window
         _glassSurface.SetCaptureExclusion(_hwnd, false);
         _glassSurface.Dispose();
         _trayService?.Dispose();
+        _taskbarWindow?.Close();
+        _taskbarWindow = null;
 
         if (_hwnd != IntPtr.Zero)
         {
